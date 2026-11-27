@@ -1,0 +1,44 @@
+.PHONY: install mlflow-server train export api ui test lint format drift mlflow-serve docker-build compose-up
+
+MLFLOW_PORT ?= 5000
+
+install:
+	uv sync
+
+mlflow-server:
+	uv run mlflow server --host 127.0.0.1 --port $(MLFLOW_PORT) --backend-store-uri sqlite:///mlflow.db
+
+train:
+	uv run python -m immoprix.train
+
+export:
+	uv run python -m immoprix.export_model
+
+api:
+	uv run fastapi dev src/immoprix/api/main.py
+
+ui:
+	uv run streamlit run app/streamlit_app.py
+
+test:
+	uv run pytest -v
+
+lint:
+	uv run ruff check .
+	uv run ruff format --check .
+
+format:
+	uv run ruff format .
+	uv run ruff check --fix .
+
+drift:
+	uv run python -m immoprix.drift
+
+mlflow-serve:
+	uv run mlflow models serve -m "models:/california-housing@champion" -p 5001 --env-manager local
+
+docker-build:
+	docker build -t immoprix-api .
+
+compose-up:
+	docker compose up --build

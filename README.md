@@ -1,0 +1,56 @@
+# ImmoPrix — Prédiction des prix immobiliers en Californie
+
+Projet MLOps : cycle de vie complet d'un modèle de régression sur le jeu de données
+*California Housing* (prédiction de `MedHouseVal`, en 100 K$).
+
+Voir [`Projet_MLOPS.ipynb`](Projet_MLOPS.ipynb) pour le sujet.
+
+## Prérequis
+
+- [uv](https://docs.astral.sh/uv/) (Python 3.13 géré automatiquement)
+- Docker
+- GNU Make (optionnel : les commandes équivalentes sont dans le `Makefile`)
+
+## Installation
+
+```powershell
+uv sync
+```
+
+## Commandes principales
+
+| Commande             | Rôle                                                       |
+|----------------------|------------------------------------------------------------|
+| `make mlflow-server` | Lance le serveur MLflow sur http://127.0.0.1:5000          |
+| `make train`         | Entraîne les modèles et les trace dans MLflow              |
+| `make export`        | Exporte le modèle `champion` vers `models/model.joblib`    |
+| `make api`           | Lance l'API FastAPI (http://127.0.0.1:8000/docs)           |
+| `make ui`            | Lance l'interface Streamlit                                |
+| `make test`          | Lance les tests unitaires                                  |
+| `make drift`         | Génère le rapport de drift Evidently dans `reports/`       |
+
+## Mission 1 — Analyse exploratoire
+
+Rapport complet : [`notebooks/01_eda.ipynb`](notebooks/01_eda.ipynb) (figures dans `reports/figures/`).
+
+| Constat | Décision (implémentée dans `src/immoprix/data.py`) |
+|---|---|
+| Aucune valeur manquante ni doublon (20 640 lignes) | Pas d'imputation |
+| Cible plafonnée à 5.00001 (965 lignes, 4,7 %) | Lignes retirées — modèle non fiable au-delà de 500 K$ |
+| `HouseAge` (52) et `MedInc` (15) plafonnés | Conservés |
+| Valeurs extrêmes sur `AveRooms`, `AveBedrms`, `AveOccup`, `Population` (logements collectifs) | Écrêtage quantiles 1 %–99 % appris sur le train (`QuantileClipper`) |
+| Échelles hétérogènes | `StandardScaler` dans le pipeline du modèle |
+| `MedInc` très corrélé au prix (r = 0,69), effet géographique non linéaire | Modèles à base d'arbres attendus meilleurs que la régression linéaire |
+
+Split 80/20 (`random_state=42`) : 15 740 lignes d'entraînement, 3 935 de test.
+
+## Structure
+
+```
+src/immoprix/   code Python (données, entraînement, API, drift)
+notebooks/      analyse exploratoire et analyse SHAP
+app/            interface Streamlit
+tests/          tests pytest
+models/         modèle exporté utilisé par l'API
+reports/        rapports générés (drift, figures)
+```

@@ -1,0 +1,44 @@
+[project]
+name = "immoprix"
+version = "0.1.0"
+description = "Prédiction du prix médian des maisons en Californie — projet MLOps"
+readme = "README.md"
+authors = [{ name = "AugMln" }]
+requires-python = ">=3.13"
+# Dépendances minimales de l'API (seules installées dans l'image Docker)
+dependencies = [
+    "fastapi[standard]>=0.115",
+    "scikit-learn>=1.6",
+    "pandas>=2.2,<3",  # evidently 0.7 incompatible avec pandas 3
+    "joblib>=1.4",
+    "pydantic>=2.9",
+]
+
+[dependency-groups]
+train = [
+    "mlflow>=3.0",
+    "shap>=0.46",
+    "matplotlib>=3.9",
+    "seaborn>=0.13",
+    "jupyter>=1.1",
+]
+monitoring = ["evidently>=0.7"]
+ui = ["streamlit>=1.40", "requests>=2.32"]
+dev = ["pytest>=8.3", "httpx>=0.28", "ruff>=0.8"]
+
+[tool.uv]
+default-groups = ["train", "monitoring", "ui", "dev"]
+
+[build-system]
+requires = ["uv_build>=0.13.7,<0.14.0"]
+build-backend = "uv_build"
+
+[tool.ruff]
+line-length = 100
+extend-exclude = ["notebooks", "Projet_MLOPS.ipynb"]
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

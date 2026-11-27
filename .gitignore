@@ -1,0 +1,19 @@
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+.pytest_cache/
+.ruff_cache/
+.ipynb_checkpoints/
+
+# MLflow (tracking local)
+mlruns/
+mlartifacts/
+mlflow.db
+
+# Données générées
+data/
+
+# Divers
+.env
+.DS_Store
