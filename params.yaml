@@ -5,3 +5,7 @@ base:
 
 prepare:
   test_size: 0.2
+
+features:
+  n_geo_clusters: 10 # nombre de secteurs géographiques (KMeans)
+  cluster_gamma: 1.0 # finesse de la similarité aux secteurs (RBF, en degrés^-2)

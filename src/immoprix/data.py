@@ -19,7 +19,16 @@ from sklearn.model_selection import train_test_split
 from sklearn.pipeline import Pipeline
 from sklearn.preprocessing import StandardScaler
 
-from immoprix.config import FEATURES, RANDOM_STATE, TARGET, TARGET_CAP, TEST_SIZE
+from immoprix.config import (
+    CLUSTER_GAMMA,
+    FEATURES,
+    N_GEO_CLUSTERS,
+    RANDOM_STATE,
+    TARGET,
+    TARGET_CAP,
+    TEST_SIZE,
+)
+from immoprix.features import feature_engineering_steps
 from immoprix.schemas import validate_raw
 
 CLIPPED_FEATURES = ["AveRooms", "AveBedrms", "AveOccup", "Population"]
@@ -92,9 +101,12 @@ class QuantileClipper(BaseEstimator, TransformerMixin):
         return self.feature_names_in_
 
 
-def build_preprocessor(scale: bool = True) -> Pipeline:
-    """Pré-traitement commun : écrêtage des extrêmes (+ standardisation si `scale`)."""
+def build_preprocessor(scale: bool = True, feature_engineering: bool = False) -> Pipeline:
+    """Pré-traitement : écrêtage des extrêmes, features construites si `feature_engineering`
+    (voir `immoprix.features`), puis standardisation si `scale`."""
     steps = [("clip", QuantileClipper(columns=CLIPPED_FEATURES))]
+    if feature_engineering:
+        steps += feature_engineering_steps(N_GEO_CLUSTERS, CLUSTER_GAMMA, RANDOM_STATE)
     if scale:
         steps.append(("scale", StandardScaler()))
     return Pipeline(steps).set_output(transform="pandas")

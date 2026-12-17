@@ -66,6 +66,24 @@ uv run dvc repro   # ou : make data
   (`FEATURE_BOUNDS` dans `config.py`) serviront aussi à valider les entrées de l'API.
 - Remote DVC : dossier local `../dvc-storage-immoprix` (`dvc push` / `dvc pull`).
 
+### Feature engineering (`src/immoprix/features.py`)
+
+Les features sont construites **dans le pipeline du modèle** : l'API reçoit toujours les 8
+features brutes et applique exactement les mêmes transformations qu'à l'entraînement.
+
+| Groupe | Features | Idée |
+|---|---|---|
+| Ratios | `BedrmsRatio` (chambres / pièces), `PeoplePerRoom` (occupants / pièce) | Densité et type de logement |
+| Distances (km) | `DistSanFrancisco`, `DistLosAngeles`, `DistSanDiego`, `DistSacramento`, `DistNearestCity`, `DistCoast` | Proximité des pôles d'emploi et de l'océan |
+| Secteurs | `GeoCluster0…9` : similarité aux centres KMeans (latitude, longitude) appris sur le train | Effet « quartier » exploitable même par un modèle linéaire |
+
+Premier contrôle (validation croisée 5-fold sur le train ; comparaison complète dans MLflow) :
+
+| Modèle | RMSE sans FE | RMSE avec FE | R² sans → avec |
+|---|---|---|---|
+| Régression linéaire | 0,595 | 0,547 | 0,624 → 0,683 |
+| HistGradientBoosting | 0,428 | 0,408 | 0,806 → 0,824 |
+
 ## Structure
 
 ```

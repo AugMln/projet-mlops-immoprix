@@ -62,6 +62,8 @@ def _load_params() -> dict:
 PARAMS = _load_params()
 RANDOM_STATE: int = PARAMS.get("base", {}).get("random_state", 42)
 TEST_SIZE: float = PARAMS.get("prepare", {}).get("test_size", 0.2)
+N_GEO_CLUSTERS: int = PARAMS.get("features", {}).get("n_geo_clusters", 10)
+CLUSTER_GAMMA: float = PARAMS.get("features", {}).get("cluster_gamma", 1.0)
 
 MLFLOW_TRACKING_URI = os.getenv("MLFLOW_TRACKING_URI", "http://127.0.0.1:5000")
 MLFLOW_EXPERIMENT = "immoprix-california-housing"

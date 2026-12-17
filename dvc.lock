@@ -21,8 +21,8 @@ stages:
       size: 1915795
     - path: src/immoprix/config.py
       hash: md5
-      md5: 6c0a1e2d4b5e0683c455904e5ce2c8e1
-      size: 2320
+      md5: 87b1654c62bd9271241499733944a4d1
+      size: 2471
     - path: src/immoprix/schemas.py
       hash: md5
       md5: a2618403b1a41348355d81991efdb327
@@ -45,8 +45,8 @@ stages:
       size: 80
     - path: src/immoprix/data.py
       hash: md5
-      md5: 5ee1eae384d51a579f516f4bfcbd2144
-      size: 4037
+      md5: d410c82ae5166e27d580788d1b8f164d
+      size: 4281
     params:
       params.yaml:
         base.random_state: 42
