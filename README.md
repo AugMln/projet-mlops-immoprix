@@ -29,11 +29,11 @@ uv sync
 | `make register`      | Enregistre le meilleur modèle au Registry (alias `champion`) |
 | `make export`        | Exporte le modèle `champion` vers `models/model.joblib`    |
 | `make api`           | Lance l'API FastAPI (http://127.0.0.1:8000/docs)           |
-| `make ui`            | Lance l'interface Streamlit                                |
+| `make ui`            | Lance l'interface Streamlit (http://127.0.0.1:8501)        |
 | `make test`          | Lance les tests unitaires                                  |
 | `make drift`         | Génère le rapport de drift Evidently dans `reports/`       |
 | `make docker-build`  | Construit l'image Docker de l'API                          |
-| `make compose-up`    | Lance API + Postgres en local (`make compose-down` pour arrêter) |
+| `make compose-up`    | Lance API + Postgres + Streamlit en local (`make compose-down` pour arrêter) |
 
 ## Mission 1 — Analyse exploratoire
 
@@ -278,11 +278,12 @@ docker run --rm -p 8000:8000 -e API_KEY=ma-cle immoprix-api
 
 ### Production en local (`docker-compose.yml`)
 
-API + **Postgres** (le rôle de Neon en production). Les clés sont lues dans `.env`.
+API + **Postgres** (le rôle de Neon en production) + interface **Streamlit** (Mission 4.c).
+Les clés sont lues dans `.env`.
 
 ```powershell
-make compose-up       # http://127.0.0.1:8000/docs ; journal dans Postgres (volume pgdata)
-make compose-down
+make compose-up       # API : http://127.0.0.1:8000/docs ; interface : http://127.0.0.1:8501
+make compose-down     # journal conservé dans le volume pgdata
 ```
 
 ### Déploiement sur Render (`render.yaml`)
@@ -311,6 +312,51 @@ mêmes résultats qu'en local), explication, lot, erreur 422, journal écrit dan
 | | |
 |---|---|
 | ![Documentation en production](reports/api/06_render_docs.png) Documentation sur Render | ![Explication en production](reports/api/07_render_explain.png) `POST /explain` sur Render |
+
+## Mission 4.c — Interface Streamlit (`app/`, `src/immoprix/ui/`)
+
+Interface en français pour les agents, et pages d'administration. Elle n'embarque pas le
+modèle : **toutes les estimations passent par l'API** (`API_URL`), comme pour n'importe quel
+client. La logique (client HTTP, lecture des CSV, comparables, lecture de MLflow) est dans le
+paquet testable `src/immoprix/ui/` ; `app/` ne contient que l'affichage.
+
+```powershell
+make api              # terminal 1 : API locale
+make ui               # terminal 2 : http://127.0.0.1:8501
+```
+
+Pour viser l'API de production, mettre `API_URL=https://immoprix-api-5pkj.onrender.com` dans
+`.env` (avec les clés de production).
+
+| Page | Rôle |
+|---|---|
+| **Estimer un bien** | Clic sur la carte pour placer le bien, description du secteur en unités métier (revenu en K$/an). Résultat : prix, fourchette à 90 %, points d'attention, **« Pourquoi ce prix ? »** (contributions SHAP par thème, en phrases), et les **10 secteurs comparables** du jeu de données avec leur prix réel |
+| **Estimation par lot** | Import d'un CSV (virgule ou point-virgule, décimales à la française acceptées). Chaque ligne est vérifiée avant l'envoi : les lignes invalides sont listées avec leur motif et ne bloquent pas les autres. Téléchargement du CSV enrichi (prix, fourchette, points d'attention), lisible sous Excel |
+| **Explorer le marché** | Prix réels des 15 740 secteurs d'entraînement : filtres par région, prix et revenu ; carte, distribution par région, synthèse |
+| Admin · **Modèles** | Modèle en production (`/model-info`), comparaison des 12 runs et Model Registry, lus dans MLflow (ou dans l'export `reports/mlflow/` si le serveur est absent) |
+| Admin · **Production** | Journal des prédictions (`/admin/predictions`) : volume, latence, prix estimés, carte des biens, dernières requêtes |
+| Admin · **Drift** | Rapports de drift (Mission 6) |
+
+Les pages Admin n'apparaissent que si `ADMIN_API_KEY` est renseignée. Les biens comparables
+sont cherchés par plus proches voisins sur le profil du secteur (revenu, âge, taille,
+occupation) et sa position, la position comptant trois fois plus.
+
+**Tests** (`tests/test_ui.py`, 17 tests) : le client contre l'API réelle (`TestClient`), y
+compris lots découpés, pagination du journal et messages d'erreur ; la lecture et la
+vérification des CSV ; les régions et les comparables ; le repli sur l'export CSV de MLflow ;
+et l'exécution de **chaque page** avec `streamlit.testing` quand l'API est injoignable
+(message d'erreur, pas de plantage).
+
+**Image Docker** (`Dockerfile.streamlit`, service `streamlit` du compose) : dépendances du
+groupe `ui` seulement, données de marché téléchargées à la construction, utilisateur non
+root, healthcheck `/_stcore/health`. Vérifié avec `docker compose` : les 7 pages fonctionnent,
+les estimations faites depuis l'interface sont journalisées dans Postgres.
+
+| | |
+|---|---|
+| ![Estimer un bien](reports/ui/02_estimer.png) Estimer un bien | ![Estimation par lot](reports/ui/03_lot.png) Estimation par lot (3 lignes invalides) |
+| ![Explorer le marché](reports/ui/04_marche.png) Explorer le marché | ![Admin Modèles](reports/ui/05_admin_modeles.png) Admin · Modèles |
+| ![Admin Production](reports/ui/06_admin_production.png) Admin · Production | ![Accueil](reports/ui/01_accueil.png) Accueil |
 
 ## Structure
 

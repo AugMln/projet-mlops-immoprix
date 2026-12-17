@@ -1,6 +1,7 @@
-# Reproduit la production en local : API + Postgres (à la place de Neon).
-#   docker compose up --build       → API sur http://127.0.0.1:8000/docs
-# Les clés sont lues dans .env (voir .env.example). Le service Streamlit sera ajouté en 4.c.
+# Reproduit la production en local : API + Postgres (à la place de Neon) + interface Streamlit.
+#   docker compose up --build -d    → API : http://127.0.0.1:8000/docs
+#                                     interface : http://127.0.0.1:8501
+# Les clés sont lues dans .env (voir .env.example).
 
 services:
   postgres:
@@ -32,6 +33,30 @@ services:
       DATABASE_URL: postgresql://immoprix:immoprix@postgres:5432/immoprix
     depends_on:
       postgres:
+        condition: service_healthy
+    restart: unless-stopped
+    healthcheck: # celui de l'image, rappelé ici pour la condition de démarrage de streamlit
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health', timeout=4)"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+  streamlit:
+    build:
+      context: .
+      dockerfile: Dockerfile.streamlit
+    image: immoprix-ui
+    ports:
+      - "8501:8501"
+    environment:
+      API_URL: http://api:8000 # l'API du compose, jamais celle de production
+      API_KEY: ${API_KEY:-}
+      ADMIN_API_KEY: ${ADMIN_API_KEY:-}
+      # Serveur MLflow de l'hôte s'il écoute sur toutes les interfaces ; sinon, la page
+      # « Modèles » affiche l'export CSV embarqué (reports/mlflow)
+      MLFLOW_TRACKING_URI: http://host.docker.internal:5000
+    depends_on:
+      api:
         condition: service_healthy
     restart: unless-stopped
 

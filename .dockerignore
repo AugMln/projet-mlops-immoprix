@@ -1,9 +1,14 @@
-# Liste blanche : seuls les fichiers utiles à l'image de l'API sont envoyés à Docker
+# Liste blanche : seuls les fichiers utiles aux images (API, Streamlit) sont envoyés à Docker
 *
 !pyproject.toml
 !uv.lock
 !README.md
 !src/
 !models/
+!app/
+!reports/
+reports/*
+!reports/mlflow/
+reports/mlflow/*.png
 **/__pycache__
 **/*.py[cod]
