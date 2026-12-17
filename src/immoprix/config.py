@@ -4,7 +4,7 @@ import os
 from pathlib import Path
 
 ROOT_DIR = Path(__file__).resolve().parents[2]
-MODELS_DIR = Path(os.getenv("IMMOPRIX_MODELS_DIR", ROOT_DIR / "models"))
+MODELS_DIR = Path(os.getenv("IMMOPRIX_MODELS_DIR") or ROOT_DIR / "models")
 REPORTS_DIR = ROOT_DIR / "reports"
 DATA_DIR = ROOT_DIR / "data"
 PARAMS_PATH = ROOT_DIR / "params.yaml"

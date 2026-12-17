@@ -201,6 +201,62 @@ causal) ; les features géographiques, corrélées, se partagent le crédit et s
 en ~90 ms grâce au TreeSHAP intégré à LightGBM, **sans la bibliothèque `shap`** (vérifié par un
 test). Il servira à `POST /explain` (API) et à l'explication en langage simple dans Streamlit.
 
+## Mission 4.a — API FastAPI (`src/immoprix/api/`)
+
+```powershell
+Copy-Item .env.example .env   # puis renseigner API_KEY et ADMIN_API_KEY
+make api                      # ou : uv run fastapi dev src/immoprix/api/main.py
+```
+
+Documentation interactive : http://127.0.0.1:8000/docs. L'API sert le modèle `champion` exporté
+dans `models/`, sans serveur MLflow.
+
+| Route | Accès | Rôle |
+|---|---|---|
+| `GET /health` | public | État : version du modèle, authentification active, base joignable |
+| `GET /model-info` | clé | Version, métriques de test, paramètres de la fourchette, bornes des features |
+| `POST /predict` | clé + débit | Prix estimé (100 K$ et $), fourchette à 90 %, points d'attention |
+| `POST /predict/batch` | clé + débit | Jusqu'à 1 000 secteurs par requête (`BATCH_MAX_SIZE`) |
+| `POST /explain` | clé + débit | Estimation + contribution de chaque thème, avec une phrase en français |
+| `GET /admin/predictions` | clé admin | Journal des prédictions, les plus récentes d'abord (pagination) |
+| `GET /metrics` | public | Métriques Prometheus |
+
+```powershell
+$headers = @{ "X-API-Key" = "ma-cle" }
+$bien = @{ MedInc = 8.3; HouseAge = 41; AveRooms = 6.98; AveBedrms = 1.02; Population = 322;
+           AveOccup = 2.56; Latitude = 37.88; Longitude = -122.23 } | ConvertTo-Json
+Invoke-RestMethod http://127.0.0.1:8000/explain -Method Post -Headers $headers `
+  -ContentType "application/json" -Body $bien
+# → 400 800 $ (fourchette 288 300 – 513 200 $)
+#   « Le revenu du quartier fait monter le prix de 98 K$. »
+#   « L'emplacement fait monter le prix de 56 K$. » …
+```
+
+- **Validation** : bornes plausibles de chaque feature (les mêmes que le schéma Pandera),
+  `AveBedrms ≤ AveRooms`, champs inconnus et `NaN` refusés. Erreur 422 en français, champ par
+  champ : `{"field": "MedInc", "message": "doit être inférieur ou égal à 20.0"}`.
+- **Points d'attention** (`warnings`) : secteur de moins de 100 habitants (prix médian peu
+  fiable, voir Mission 3), valeur hors de l'intervalle d'entraînement (le modèle l'écrête),
+  bien au-delà de 500 K$ (plafond des données).
+- **Sécurité** : clé d'API `X-API-Key` (comparaison à temps constant). Sans `API_KEY`, les
+  prédictions sont ouvertes (développement local) ; sans `ADMIN_API_KEY`, `/admin` est fermé.
+  Limitation de débit par client (`RATE_LIMIT`, 60/minute par défaut, réponse 429 avec
+  `Retry-After`) ; CORS configurable (`CORS_ORIGINS`).
+- **Observabilité** : un log JSON par requête (méthode, route, statut, latence) avec un
+  identifiant de requête (`X-Request-ID`, repris du client ou généré), renvoyé dans la réponse
+  et enregistré dans le journal. `/metrics` : requêtes et latences par route, biens estimés,
+  distribution des prix estimés, échecs du journal, version du modèle servi.
+- **Journal des prédictions** (SQLAlchemy) : entrées, prix, fourchette, version du modèle,
+  latence, identifiant de requête. SQLite (`predictions.db`) en local, Postgres Neon en
+  production (`DATABASE_URL`). Écrit après l'envoi de la réponse : une panne de la base ne fait
+  jamais échouer une estimation (elle est comptée dans `/metrics`).
+- **Tests** : `tests/test_api.py` (25 tests, vrai modèle et SQLite temporaire).
+
+| | |
+|---|---|
+| ![Documentation](reports/api/01_docs.png) Documentation interactive | ![Explication](reports/api/02_explain.png) `POST /explain` |
+| ![Validation](reports/api/03_validation.png) Erreur 422 en français | ![Journal](reports/api/04_admin_journal.png) Journal (`/admin/predictions`) |
+
 ## Structure
 
 ```

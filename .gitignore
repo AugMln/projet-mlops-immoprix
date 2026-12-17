@@ -11,6 +11,9 @@ mlruns/
 mlartifacts/
 mlflow.db
 
+# Journal des prédictions de l'API (SQLite local)
+predictions.db
+
 # Données : gérées par DVC (dvc.yaml), qui génère ses propres .gitignore dans data/
 
 # Divers
