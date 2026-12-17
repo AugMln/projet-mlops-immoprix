@@ -238,6 +238,7 @@ def create_app(settings: Settings | None = None, models_dir: Path | None = None)
             model_family=service.family,
             auth_enabled=bool(settings.api_key),
             database_ok=database_ok,
+            commit=settings.deployed_commit,
         )
 
     @app.get("/metrics", include_in_schema=False)

@@ -1,0 +1,198 @@
+# Déploiement continu : après une CI verte sur main (ou à la main, depuis l'onglet Actions).
+#   publication : images API et interface sur GHCR (tags : commit, version du modèle, latest)
+#   déploiement : Deploy Hook Render sur le commit validé, attente de sa mise en ligne,
+#                 test de fumée sur l'URL publique
+#   registry    : la version servie devient `champion` dans MLflow (si le serveur est joignable)
+name: CD
+
+on:
+  workflow_run:
+    workflows: [CI]
+    types: [completed]
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# Un déploiement à la fois, dans l'ordre (jamais d'annulation d'un déploiement en cours)
+concurrency:
+  group: cd-production
+  cancel-in-progress: false
+
+env:
+  # Commit validé par la CI (workflow_run) ou commit de la branche (lancement manuel)
+  SHA: ${{ github.event.workflow_run.head_sha || github.sha }}
+  PRODUCTION_URL: https://immoprix-api-5pkj.onrender.com
+
+jobs:
+  publish:
+    name: Images sur GHCR
+    # Seulement après une CI réussie sur un push (pas après une CI en échec)
+    if: >-
+      github.event_name == 'workflow_dispatch' ||
+      (github.event.workflow_run.conclusion == 'success' &&
+       github.event.workflow_run.event == 'push')
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+      packages: write
+    outputs:
+      model_version: ${{ steps.model.outputs.version }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ env.SHA }}
+
+      - name: Version du modèle embarqué
+        id: model
+        run: echo "version=$(jq -r .model_version models/metadata.json)" >> "$GITHUB_OUTPUT"
+
+      - name: Préfixe des images (GHCR exige des minuscules)
+        id: prefix
+        run: echo "value=ghcr.io/${GITHUB_REPOSITORY_OWNER,,}" >> "$GITHUB_OUTPUT"
+
+      - uses: docker/setup-buildx-action@v4
+
+      - uses: docker/login-action@v4
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      # Tags explicites : type=sha prendrait github.sha, qui, pour workflow_run, est le dernier
+      # commit de main et pas forcément celui validé par la CI
+      - name: Étiquettes de l'image de l'API
+        id: meta-api
+        uses: docker/metadata-action@v6
+        with:
+          images: ${{ steps.prefix.outputs.value }}/immoprix-api
+          tags: |
+            type=raw,value=sha-${{ env.SHA }}
+            type=raw,value=model-v${{ steps.model.outputs.version }}
+            type=raw,value=latest
+          labels: |
+            org.opencontainers.image.revision=${{ env.SHA }}
+            org.opencontainers.image.title=ImmoPrix API
+            immoprix.model.version=${{ steps.model.outputs.version }}
+
+      - name: Publier l'image de l'API
+        uses: docker/build-push-action@v7
+        with:
+          context: .
+          push: true
+          build-args: GIT_COMMIT=${{ env.SHA }}
+          tags: ${{ steps.meta-api.outputs.tags }}
+          labels: ${{ steps.meta-api.outputs.labels }}
+          cache-from: type=gha,scope=api
+          cache-to: type=gha,mode=max,scope=api
+
+      - name: Étiquettes de l'image de l'interface
+        id: meta-ui
+        uses: docker/metadata-action@v6
+        with:
+          images: ${{ steps.prefix.outputs.value }}/immoprix-ui
+          tags: |
+            type=raw,value=sha-${{ env.SHA }}
+            type=raw,value=latest
+          labels: |
+            org.opencontainers.image.revision=${{ env.SHA }}
+            org.opencontainers.image.title=ImmoPrix interface
+
+      - name: Publier l'image de l'interface
+        uses: docker/build-push-action@v7
+        with:
+          context: .
+          file: Dockerfile.streamlit
+          push: true
+          tags: ${{ steps.meta-ui.outputs.tags }}
+          labels: ${{ steps.meta-ui.outputs.labels }}
+          cache-from: type=gha,scope=ui
+          cache-to: type=gha,mode=max,scope=ui
+
+      - name: Résumé
+        run: |
+          {
+            echo "### Images publiées (commit ${SHA::7}, modèle v${{ steps.model.outputs.version }})"
+            echo '```'
+            echo "${{ steps.meta-api.outputs.tags }}"
+            echo "${{ steps.meta-ui.outputs.tags }}"
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+
+  deploy:
+    name: Déploiement Render et test de fumée
+    needs: publish
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    environment:
+      name: production
+      url: ${{ env.PRODUCTION_URL }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ env.SHA }}
+
+      - name: Déclencher le déploiement (Deploy Hook, commit validé par la CI)
+        env:
+          HOOK: ${{ secrets.RENDER_DEPLOY_HOOK_URL }}
+        run: |
+          if [ -z "$HOOK" ]; then
+            echo "::error::Secret RENDER_DEPLOY_HOOK_URL manquant"
+            exit 1
+          fi
+          # ref : Render construit exactement ce commit, pas le dernier de la branche
+          response=$(curl --fail-with-body -sS -X POST "${HOOK}&ref=${SHA}")
+          echo "Réponse de Render : $response"
+
+      # Render construit l'image puis bascule le trafic : on attend que /health affiche le
+      # nouveau commit (sinon le test passerait sur l'ancienne version encore en ligne)
+      - name: Test de fumée sur l'URL publique
+        env:
+          API_KEY: ${{ secrets.API_KEY }}
+          ADMIN_API_KEY: ${{ secrets.ADMIN_API_KEY }}
+        run: >-
+          python3 scripts/smoke_test.py
+          --url "$PRODUCTION_URL"
+          --expect-commit "$SHA"
+          --expect-version "${{ needs.publish.outputs.model_version }}"
+          --wait 1200
+
+  registry:
+    name: Model Registry (alias champion)
+    needs: [publish, deploy]
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      # Serveur MLflow joignable depuis GitHub (facultatif : le serveur du projet est local)
+      MLFLOW_TRACKING_URI: ${{ secrets.MLFLOW_TRACKING_URI }}
+      MLFLOW_TRACKING_USERNAME: ${{ secrets.MLFLOW_TRACKING_USERNAME }}
+      MLFLOW_TRACKING_PASSWORD: ${{ secrets.MLFLOW_TRACKING_PASSWORD }}
+    steps:
+      - name: Serveur MLflow local, non joignable depuis GitHub
+        if: ${{ env.MLFLOW_TRACKING_URI == '' }}
+        run: |
+          msg="v${{ needs.publish.outputs.model_version }} déployée : lancer « make promote » avec le serveur MLflow local pour lui donner l'alias champion"
+          echo "::notice title=Model Registry::$msg"
+          echo "### Model Registry : $msg" >> "$GITHUB_STEP_SUMMARY"
+
+      - uses: actions/checkout@v7
+        if: ${{ env.MLFLOW_TRACKING_URI != '' }}
+        with:
+          ref: ${{ env.SHA }}
+
+      - uses: astral-sh/setup-uv@v10.4.2 # pas de tag majeur « v10 » publié
+        if: ${{ env.MLFLOW_TRACKING_URI != '' }}
+        with:
+          version: "0.13.7"
+          enable-cache: true
+
+      - name: La version déployée devient champion
+        if: ${{ env.MLFLOW_TRACKING_URI != '' }}
+        run: |
+          uv sync --locked --no-default-groups --group train
+          uv run --no-sync python -m immoprix.promote \
+            --url "$PRODUCTION_URL" \
+            --version "${{ needs.publish.outputs.model_version }}" \
+            --commit "$SHA"

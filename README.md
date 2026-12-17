@@ -1,6 +1,7 @@
 # ImmoPrix — Prédiction des prix immobiliers en Californie
 
 [![CI](https://github.com/AugMln/projet-mlops-immoprix/actions/workflows/ci.yml/badge.svg)](https://github.com/AugMln/projet-mlops-immoprix/actions/workflows/ci.yml)
+[![CD](https://github.com/AugMln/projet-mlops-immoprix/actions/workflows/cd.yml/badge.svg)](https://github.com/AugMln/projet-mlops-immoprix/actions/workflows/cd.yml)
 
 Projet MLOps : cycle de vie complet d'un modèle de régression sur le jeu de données
 *California Housing* (prédiction de `MedHouseVal`, en 100 K$).
@@ -31,6 +32,7 @@ uv run pre-commit install   # vérifications ruff et fichiers à chaque commit
 | `make tune`          | Optimise les 2 meilleures familles avec Optuna (MLflow)    |
 | `make register`      | Enregistre le meilleur modèle au Registry (alias `champion`) |
 | `make export`        | Exporte le modèle `champion` vers `models/model.joblib`    |
+| `make promote`       | Donne l'alias `champion` à la version servie en production |
 | `make api`           | Lance l'API FastAPI (http://127.0.0.1:8000/docs)           |
 | `make ui`            | Lance l'interface Streamlit (http://127.0.0.1:8501)        |
 | `make test`          | Lance les tests avec la couverture (échoue sous 85 %)      |
@@ -364,11 +366,11 @@ les estimations faites depuis l'interface sont journalisées dans Postgres.
 | ![Explorer le marché](reports/ui/04_marche.png) Explorer le marché | ![Admin Modèles](reports/ui/05_admin_modeles.png) Admin · Modèles |
 | ![Admin Production](reports/ui/06_admin_production.png) Admin · Production | ![Accueil](reports/ui/01_accueil.png) Accueil |
 
-## Mission 5 — Tests et intégration continue
+## Mission 5 — Tests, intégration et déploiement continus
 
 ### Tests et qualité
 
-- **102 tests pytest**, couverture **95 %** (avec branches). Le seuil `fail_under = 85` est
+- **109 tests pytest**, couverture **95 %** (avec branches). Le seuil `fail_under = 85` est
   dans `pyproject.toml` : `make test` et la CI échouent en dessous. Ils couvrent les données
   et le schéma Pandera, les features, les fourchettes conformes, l'entraînement, Optuna, le
   Registry et l'export (sur un MLflow temporaire), l'API (auth, 422, limite de débit, lot,
@@ -395,6 +397,31 @@ dans le journal Postgres (`/admin/predictions`), les métriques Prometheus et la
 Streamlit. Les clés sont lues dans `API_KEY` / `ADMIN_API_KEY`, jamais passées en argument.
 Le même script sert au déploiement continu, contre l'URL de Render.
 
+### CD (`.github/workflows/cd.yml`)
+
+Déclenché quand la CI **réussit** sur un push sur `main` (`workflow_run`), ou à la main :
+
+| Job | Étapes |
+|---|---|
+| **Images sur GHCR** | Images API et interface publiées sur `ghcr.io/augmln/immoprix-api` et `ghcr.io/augmln/immoprix-ui`, taguées `sha-<commit>`, `model-v<version>` (API) et `latest`. L'image de l'API embarque son commit (`GIT_COMMIT`) |
+| **Déploiement Render** (environnement GitHub `production`) | Deploy Hook appelé avec `ref=<commit>` : Render construit **exactement le commit validé par la CI**, pas le dernier de la branche → test de fumée sur l'URL publique, qui **attend que `/health` affiche le nouveau commit** (sinon il passerait sur l'ancienne version encore en ligne) et vérifie la version du modèle |
+| **Model Registry** | La version déployée reçoit l'alias `champion` et des tags `deployed_commit`, `deployed_at`, `deployed_url` (`python -m immoprix.promote`) |
+
+- `/health` renvoie le commit servi : `GIT_COMMIT` pour une image GHCR, `RENDER_GIT_COMMIT`
+  (fourni par Render) sinon.
+- Render n'a pas de déploiement automatique (`autoDeploy: false`) : une CI rouge ne déploie
+  jamais rien. Les déploiements passent un par un, sans annulation (`concurrency`).
+- Les requêtes du test de fumée portent un identifiant `smoke-…` (`X-Request-ID`), donc on
+  peut les repérer dans le journal de production.
+- **Limite assumée :** le serveur MLflow du projet est local, donc injoignable depuis GitHub.
+  Le job Registry ne fait la promotion que si le secret `MLFLOW_TRACKING_URI` existe (MLflow
+  distant) ; sinon il laisse une annotation, et on lance `make promote` (serveur MLflow
+  lancé), qui lit la version servie dans `/health` de la production.
+
+Secrets GitHub utilisés : `RENDER_DEPLOY_HOOK_URL`, `API_KEY`, `ADMIN_API_KEY` (mêmes valeurs
+que sur Render) et, en option, `MLFLOW_TRACKING_URI`, `MLFLOW_TRACKING_USERNAME`,
+`MLFLOW_TRACKING_PASSWORD`.
+
 ## Structure
 
 ```
@@ -403,7 +430,7 @@ notebooks/      analyse exploratoire et analyse SHAP
 app/            interface Streamlit
 tests/          tests pytest
 scripts/        test de fumée d'une API déployée
-.github/        workflows GitHub Actions (CI)
+.github/        workflows GitHub Actions (CI, CD)
 models/         modèle exporté utilisé par l'API
 data/           données (gérées par DVC, hors git)
 reports/        rapports générés (drift, figures)

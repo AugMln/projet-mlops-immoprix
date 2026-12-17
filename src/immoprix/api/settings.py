@@ -30,11 +30,20 @@ class Settings(BaseSettings):
     # Nombre maximal de biens par requête /predict/batch.
     batch_max_size: int = 1000
     log_level: str = "INFO"
+    # Commit déployé, affiché par /health : le CD attend d'y voir le commit qu'il a déployé.
+    # GIT_COMMIT : argument de construction de l'image (vide si non fourni) ;
+    # RENDER_GIT_COMMIT : fourni par Render au démarrage du service.
+    git_commit: str = ""
+    render_git_commit: str = ""
 
     @field_validator("database_url")
     @classmethod
     def default_when_empty(cls, value: str) -> str:
         return value or DEFAULT_DATABASE_URL  # « DATABASE_URL= » vide dans .env
+
+    @property
+    def deployed_commit(self) -> str | None:
+        return self.git_commit or self.render_git_commit or None
 
     @property
     def cors_origin_list(self) -> list[str]:

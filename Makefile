@@ -1,4 +1,4 @@
-.PHONY: install data data-push mlflow-server train tune register export mlflow-report api ui test test-fast smoke lint format pre-commit drift mlflow-serve docker-build docker-run compose-up compose-down
+.PHONY: install data data-push mlflow-server train tune register export promote mlflow-report api ui test test-fast smoke lint format pre-commit drift mlflow-serve docker-build docker-run compose-up compose-down
 
 MLFLOW_PORT ?= 5000
 
@@ -25,6 +25,10 @@ register:
 
 export:
 	uv run python -m immoprix.export_model
+
+# La version servie en production devient `champion` (serveur MLflow lancé)
+promote:
+	uv run python -m immoprix.promote
 
 mlflow-report:
 	uv run python -m immoprix.mlflow_report

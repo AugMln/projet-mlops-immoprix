@@ -47,6 +47,22 @@ def test_health_is_public(client):
     assert body["status"] == "ok"
     assert body["model_family"] == "lightgbm"
     assert body["auth_enabled"] and body["database_ok"]
+    assert body["commit"] is None  # commit inconnu hors déploiement
+
+
+@pytest.mark.parametrize(
+    ("image_commit", "render_commit", "expected"),
+    [("abc1234", "", "abc1234"), ("", "def5678", "def5678"), ("abc1234", "def5678", "abc1234")],
+)
+def test_health_shows_deployed_commit(tmp_path, monkeypatch, image_commit, render_commit, expected):
+    """Le CD attend que /health affiche le commit déployé (image GHCR ou Render).
+
+    Sur Render, l'image contient GIT_COMMIT vide : RENDER_GIT_COMMIT doit alors l'emporter.
+    """
+    monkeypatch.setenv("GIT_COMMIT", image_commit)
+    monkeypatch.setenv("RENDER_GIT_COMMIT", render_commit)
+    with make_client(tmp_path) as c:
+        assert c.get("/health").json()["commit"] == expected
 
 
 def test_predict_requires_valid_api_key(client):

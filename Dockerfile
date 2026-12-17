@@ -49,6 +49,11 @@ ENV PATH="/app/.venv/bin:$PATH" \
     # Render impose le port via $PORT
     PORT=8000
 
+# Commit de l'image, affiché par /health (passé par le CD ; sur Render, RENDER_GIT_COMMIT).
+# Déclaré en dernier : changer de commit ne reconstruit pas les couches précédentes.
+ARG GIT_COMMIT=""
+ENV GIT_COMMIT=${GIT_COMMIT}
+
 USER app
 EXPOSE 8000
 

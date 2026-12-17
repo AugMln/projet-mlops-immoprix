@@ -1,7 +1,11 @@
 """Test de fumée d'une API ImmoPrix déployée (conteneur de la CI, ou Render dans le CD).
 
     python scripts/smoke_test.py --url http://127.0.0.1:8000 [--ui-url http://127.0.0.1:8501]
-                                 [--expect-version 3] [--wait 300]
+                                 [--expect-version 3] [--expect-commit SHA] [--wait 900]
+
+Avec --expect-commit, attend que /health affiche ce commit (redéploiement Render terminé)
+avant de vérifier. Les requêtes portent un identifiant `smoke-…` (en-tête X-Request-ID) :
+elles sont reconnaissables dans le journal des prédictions et exclues du suivi du drift.
 
 Clés lues dans les variables d'environnement API_KEY et ADMIN_API_KEY (jamais en argument,
 pour ne pas les exposer dans les logs). Bibliothèque standard uniquement : lançable sans
@@ -15,7 +19,10 @@ import sys
 import time
 import urllib.error
 import urllib.request
+import uuid
 from collections.abc import Callable
+
+RUN_ID = f"smoke-{uuid.uuid4().hex[:12]}"
 
 HOUSE = {
     "MedInc": 8.3,
@@ -34,6 +41,7 @@ def call(
 ) -> tuple[int, dict | str]:
     data = json.dumps(body).encode() if body is not None else None
     req = urllib.request.Request(url, data=data, method=method, headers=headers or {})
+    req.add_header("X-Request-ID", RUN_ID)
     if data is not None:
         req.add_header("Content-Type", "application/json")
     try:
@@ -47,18 +55,30 @@ def call(
         return status, raw
 
 
-def wait_until_up(url: str, wait_s: float) -> None:
-    """Attend que l'URL réponde 200 (démarrage du conteneur, réveil ou redéploiement Render)."""
-    deadline = time.monotonic() + wait_s
+def same_commit(served: str | None, expected: str) -> bool:
+    """Compare deux SHA, l'un pouvant être abrégé."""
+    return bool(served) and (served.startswith(expected) or expected.startswith(served))
+
+
+def wait_until_up(url: str, wait_s: float, commit: str | None = None) -> None:
+    """Attend que l'URL réponde 200 (démarrage du conteneur, réveil ou redéploiement Render),
+    et, si `commit` est donné, que /health affiche ce commit."""
+    deadline, last = time.monotonic() + wait_s, None
     while True:
         try:
-            if call("GET", url)[0] == 200:
+            status, body = call("GET", url)
+            served = body.get("commit") if isinstance(body, dict) else None
+            if status == 200 and (commit is None or same_commit(served, commit)):
                 return
+            if commit and status == 200 and served != last:
+                print(f"  commit servi : {served or 'inconnu'} (attendu {commit[:7]})", flush=True)
+                last = served
         except (urllib.error.URLError, OSError):
             pass
         if time.monotonic() > deadline:
-            raise TimeoutError(f"{url} ne répond pas après {wait_s:.0f} s")
-        time.sleep(5)
+            what = f"commit {commit[:7]} toujours pas en ligne" if commit else "pas de réponse 200"
+            raise TimeoutError(f"{url} : {what} après {wait_s:.0f} s")
+        time.sleep(10)
 
 
 class Checks:
@@ -90,6 +110,7 @@ def main() -> int:
     parser.add_argument("--url", required=True, help="URL de base de l'API")
     parser.add_argument("--ui-url", help="URL de l'interface Streamlit (facultatif)")
     parser.add_argument("--expect-version", type=int, help="version du modèle attendue")
+    parser.add_argument("--expect-commit", help="commit git attendu dans /health")
     parser.add_argument("--wait", type=float, default=120, help="attente max du démarrage (s)")
     args = parser.parse_args()
 
@@ -100,7 +121,11 @@ def main() -> int:
     state: dict = {}
 
     print(f"Attente de {api}/health (au plus {args.wait:.0f} s)…", flush=True)
-    wait_until_up(f"{api}/health", args.wait)
+    try:
+        wait_until_up(f"{api}/health", args.wait, args.expect_commit)
+    except TimeoutError as exc:
+        print(f"[ÉCHEC] {exc}", flush=True)
+        return 1
 
     def health() -> str:
         status, body = call("GET", f"{api}/health")
@@ -110,7 +135,8 @@ def main() -> int:
             assert body["model_version"] == args.expect_version, (
                 f"version servie {body['model_version']}, attendue {args.expect_version}"
             )
-        return f"modèle v{body['model_version']} ({body['model_family']}), base OK"
+        commit = f", commit {body['commit'][:7]}" if body.get("commit") else ""
+        return f"modèle v{body['model_version']} ({body['model_family']}){commit}, base OK"
 
     def rejects_missing_key() -> str:
         if not api_key:

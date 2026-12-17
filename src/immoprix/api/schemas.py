@@ -117,6 +117,7 @@ class HealthResponse(BaseModel):
     model_family: str
     auth_enabled: bool
     database_ok: bool = Field(description="Le journal des prédictions est joignable")
+    commit: str | None = Field(description="Commit git déployé (inconnu en local)")
 
 
 class PredictionRecord(BaseModel):

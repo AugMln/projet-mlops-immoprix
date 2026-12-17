@@ -78,3 +78,6 @@ MLFLOW_TRACKING_URI = os.getenv("MLFLOW_TRACKING_URI", "http://127.0.0.1:5000")
 MLFLOW_EXPERIMENT = "immoprix-california-housing"
 REGISTERED_MODEL_NAME = "california-housing"
 CHAMPION_ALIAS = "champion"
+
+# API déployée sur Render (Mission 4.b) : cible du déploiement continu
+PRODUCTION_API_URL = os.getenv("PRODUCTION_API_URL", "https://immoprix-api-5pkj.onrender.com")
