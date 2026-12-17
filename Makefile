@@ -1,4 +1,4 @@
-.PHONY: install data data-push mlflow-server train tune register export promote mlflow-report api ui test test-fast smoke lint format pre-commit drift mlflow-serve compare-serving docker-build docker-run compose-up compose-down
+.PHONY: install data data-push mlflow-server train tune register export promote mlflow-report api ui test test-fast smoke lint format pre-commit simulate drift mlflow-serve compare-serving docker-build docker-run compose-up compose-down
 
 MLFLOW_PORT ?= 5000
 # Serveur MLflow local, transmis aux commandes `mlflow` (qui ne lisent pas .env)
@@ -64,6 +64,13 @@ pre-commit:
 format:
 	uv run ruff format .
 	uv run ruff check --fix .
+
+# Trafic simulé vers l'API (API_URL de .env) : make simulate SCENARIO=hausse_revenus
+# Scénarios : neutre, hausse_revenus, vieillissement, concentration_geo, marche_en_hausse, tous
+SCENARIO ?= neutre
+ROWS ?= 1000
+simulate:
+	uv run python -m immoprix.monitoring.simulate --scenario $(SCENARIO) --rows $(ROWS)
 
 drift:
 	uv run python -m immoprix.drift

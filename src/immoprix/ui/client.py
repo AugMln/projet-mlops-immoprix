@@ -4,6 +4,7 @@ Toute la logique d'estimation reste dans l'API : l'interface ne charge jamais le
 Les erreurs sont converties en `ApiError` avec un message lisible par un agent.
 """
 
+import time
 from typing import Any
 
 import httpx
@@ -30,8 +31,17 @@ class ApiClient:
         self.admin_key = admin_key
         self._http = http or httpx.Client(base_url=self.base_url, timeout=timeout)
 
-    def _request(self, method: str, path: str, key: str | None = None, **kwargs) -> Any:
+    def _request(
+        self,
+        method: str,
+        path: str,
+        key: str | None = None,
+        request_id: str | None = None,
+        **kwargs,
+    ) -> Any:
         headers = {"X-API-Key": key} if key else {}
+        if request_id:  # identifiant repris par l'API dans son journal
+            headers["X-Request-ID"] = request_id
         try:
             response = self._http.request(method, path, headers=headers, **kwargs)
         except httpx.HTTPError as exc:
@@ -74,6 +84,53 @@ class ApiClient:
             body = {"items": rows[start : start + chunk_size]}
             out += self._request("POST", "/predict/batch", self.api_key, json=body)["predictions"]
         return out
+
+    def predict_batch_once(self, rows: list[dict[str, float]], request_id: str) -> list[dict]:
+        """Une seule requête /predict/batch, avec un identifiant choisi (pour le retour des
+        vrais prix)."""
+        body = {"items": rows}
+        return self._request("POST", "/predict/batch", self.api_key, request_id, json=body)[
+            "predictions"
+        ]
+
+    def send_feedback(
+        self, request_id: str, actual: list[float], retries: int = 10, wait_s: float = 1.0
+    ) -> dict[str, Any]:
+        """Vrais prix des biens d'une requête. Le journal est écrit juste après la réponse
+        d'estimation : une requête encore absente (404) est réessayée."""
+        body = {"request_id": request_id, "actual": actual}
+        for attempt in range(retries):
+            try:
+                return self._request("POST", "/admin/feedback", self.admin_key, json=body)
+            except ApiError as exc:
+                if exc.status != 404 or attempt == retries - 1:
+                    raise
+                time.sleep(wait_s)
+        raise AssertionError("inaccessible")  # pragma: no cover
+
+    def monitoring(
+        self,
+        since: str | None = None,
+        request_prefix: str | None = None,
+        max_rows: int = 200_000,
+        page_size: int = 5000,
+    ) -> list[dict]:
+        """Prédictions et vrais prix connus (clé d'administration), ordre chronologique."""
+        params: dict[str, Any] = {"since": since, "request_prefix": request_prefix}
+        params = {k: v for k, v in params.items() if v is not None}
+        items: list[dict] = []
+        while len(items) < max_rows:
+            limit = min(page_size, max_rows - len(items))
+            page = self._request(
+                "GET",
+                "/admin/monitoring",
+                self.admin_key,
+                params=params | {"limit": limit, "offset": len(items)},
+            )
+            items += page["items"]
+            if len(page["items"]) < limit:
+                break
+        return items
 
     def predictions_log(self, max_rows: int = 5000, page_size: int = 1000) -> list[dict]:
         """Journal des prédictions (clé d'administration), les plus récentes d'abord."""

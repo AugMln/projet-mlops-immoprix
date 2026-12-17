@@ -39,6 +39,7 @@ uv run pre-commit install   # vérifications ruff et fichiers à chaque commit
 | `make lint`          | Vérifie le code avec ruff (`make format` pour corriger)    |
 | `make pre-commit`    | Lance les hooks pre-commit sur tout le dépôt               |
 | `make smoke`         | Test de fumée de l'API lancée en local (`SMOKE_URL` pour une autre URL) |
+| `make simulate`      | Trafic simulé vers l'API (`SCENARIO=neutre`, `hausse_revenus`, …, `tous`) |
 | `make drift`         | Génère le rapport de drift Evidently dans `reports/`       |
 | `make mlflow-serve`  | Sert le champion avec MLflow (http://127.0.0.1:5001/invocations) |
 | `make compare-serving` | Compare le serving MLflow et l'API FastAPI (`reports/serving/`) |
@@ -471,6 +472,47 @@ ligne avec `iterrows`. Le calcul est maintenant vectorisé sur tout le lot
 (`ModelService._warnings`), ce qui donne 186 ms. Les sorties restent identiques sur
 4 435 secteurs (dont 813 avec avertissements), et un test vérifie que le lot et les
 requêtes unitaires donnent les mêmes avertissements.
+
+## Mission 6 — Suivi en production et réentraînement
+
+### Boucle de retour : les vrais prix de vente
+
+Pour mesurer la performance en production, il faut les vrais prix, connus après coup (une
+fois le bien vendu). L'API les reçoit et les rattache à chaque estimation :
+
+| Route (clé admin) | Rôle |
+|---|---|
+| `POST /admin/feedback` | `{"request_id": "…", "actual": [4.1, 2.3, …]}` : vrai prix (100 K$) de chaque bien d'une requête d'estimation, dans l'ordre. 404 si la requête est inconnue, 422 si le nombre de prix ne correspond pas. Un nouvel envoi remplace le précédent |
+| `GET /admin/monitoring` | Prédictions dans l'ordre chronologique avec leur vrai prix s'il est connu ; filtres `since`, `request_prefix`, pagination. Les tests de fumée du CD (`smoke-…`) sont exclus |
+
+Les vrais prix vont dans une table `feedback` séparée : la table du journal ne change pas, donc
+rien à migrer sur Neon. Ils sont rattachés par identifiant de requête et position du bien
+dans la requête (`row_number()` sur tout le journal, avant les filtres, pour qu'une fenêtre
+de dates qui couperait un lot ne décale rien). Le drift et le réentraînement lisent tout
+par l'API, avec la clé admin, sans accès direct à la base.
+
+### Simulation de trafic (`src/immoprix/monitoring/simulate.py`)
+
+`make simulate SCENARIO=<nom>` (ou `SCENARIO=tous`) tire 1 000 secteurs du **jeu de test**
+(jamais vus à l'entraînement), les modifie selon le scénario, les envoie à l'API (`API_URL`)
+par lots `sim-<scénario>-<exécution>-<n>`, puis envoie leurs vrais prix :
+
+| Scénario | Entrées | Vrais prix | RMSE mesuré | Couverture 90 % |
+|---|---|---|---|---|
+| `neutre` | inchangées | inchangés | 0,397 | 90 % |
+| `hausse_revenus` | revenu × 1,3 | × 1,12 | 0,462 | 89 % |
+| `vieillissement` | logements + 15 ans | × 0,92 | 0,410 | 88 % |
+| `concentration_geo` | baie de San Francisco seulement | inchangés | 0,415 | 93 % |
+| `marche_en_hausse` | inchangées | × 1,25 | **0,678** | **65 %** |
+
+Mesures faites sur la stack Docker (API + Postgres) : 5 000 estimations, chaque vrai prix
+rattaché à la bonne estimation. Les scénarios n'ont pas les mêmes effets : la
+concentration géographique change les entrées sans dégrader le modèle, alors que le marché
+en hausse dégrade fortement le modèle avec des entrées inchangées (drift de concept). D'où
+les deux indicateurs suivis : drift des données et performance.
+
+**Limite assumée :** en réalité, les prix de vente arrivent des semaines après l'estimation.
+Ici, on les envoie juste après.
 
 ## Structure
 

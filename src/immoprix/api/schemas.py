@@ -6,6 +6,7 @@ Les prix sont donnés en 100 K$ (unité du jeu de données) et en dollars.
 """
 
 from datetime import UTC, datetime
+from typing import Annotated
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
@@ -153,3 +154,63 @@ class PredictionRecord(BaseModel):
 class PredictionLogPage(BaseModel):
     total: int
     items: list[PredictionRecord]
+
+
+# --- Suivi en production : vrais prix de vente et données de monitoring -------------------
+
+REQUEST_ID_PATTERN = r"^[A-Za-z0-9._-]{1,64}$"
+ActualPrice = Annotated[float, Field(gt=0, le=50, allow_inf_nan=False)]
+
+
+class FeedbackRequest(BaseModel):
+    """Vrais prix de vente des biens d'une requête déjà estimée, connus après coup."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    request_id: str = Field(
+        pattern=REQUEST_ID_PATTERN,
+        description="Identifiant de la requête d'estimation (en-tête X-Request-ID renvoyé)",
+        examples=["sim-neutre-1a2b3c4d-000"],
+    )
+    actual: list[ActualPrice] = Field(
+        min_length=1,
+        max_length=10_000,
+        description="Vrai prix de chaque bien, en 100 K$, dans l'ordre de la requête",
+    )
+
+
+class FeedbackResponse(BaseModel):
+    request_id: str
+    received: int
+
+
+class MonitoringRecord(BaseModel):
+    """Une prédiction du journal, avec son vrai prix s'il est connu."""
+
+    id: int
+    created_at: datetime
+    request_id: str
+    item_index: int = Field(description="Position du bien dans sa requête")
+    model_version: int
+    MedInc: float
+    HouseAge: float
+    AveRooms: float
+    AveBedrms: float
+    Population: float
+    AveOccup: float
+    Latitude: float
+    Longitude: float
+    prediction: float
+    lower: float
+    upper: float
+    actual: float | None = Field(description="Vrai prix (100 K$), inconnu tant que non reçu")
+
+    @field_validator("created_at")
+    @classmethod
+    def assume_utc(cls, value: datetime) -> datetime:
+        return value if value.tzinfo else value.replace(tzinfo=UTC)
+
+
+class MonitoringPage(BaseModel):
+    total: int
+    items: list[MonitoringRecord]

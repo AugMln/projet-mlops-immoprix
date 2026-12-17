@@ -9,6 +9,7 @@ Le modèle servi est le `champion` exporté dans models/ (pas besoin de serveur 
 import time
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
+from datetime import datetime
 from pathlib import Path
 from typing import Annotated, Any
 
@@ -28,8 +29,12 @@ from immoprix.api.schemas import (
     BatchResponse,
     ErrorResponse,
     ExplanationResponse,
+    FeedbackRequest,
+    FeedbackResponse,
     HealthResponse,
     HouseFeatures,
+    MonitoringPage,
+    MonitoringRecord,
     PredictionLogPage,
     PredictionRecord,
     PredictionResponse,
@@ -343,6 +348,70 @@ def create_app(settings: Settings | None = None, models_dir: Path | None = None)
             total=store.count(),
             items=[PredictionRecord.model_validate(r) for r in store.latest(limit, offset)],
         )
+
+    admin_errors = auth_errors | {
+        503: {"model": ErrorResponse, "description": "ADMIN_API_KEY non définie"}
+    }
+
+    @app.post(
+        "/admin/feedback",
+        response_model=FeedbackResponse,
+        tags=["Administration"],
+        summary="Vrais prix de vente",
+        dependencies=[Depends(require_admin_key)],
+        responses=admin_errors
+        | {
+            404: {"model": ErrorResponse, "description": "Requête absente du journal"},
+            422: {"model": ErrorResponse, "description": "Nombre de prix incohérent"},
+        },
+    )
+    def feedback(body: FeedbackRequest, request: Request) -> FeedbackResponse:
+        """Rattache les vrais prix de vente (connus après coup) aux biens d'une requête
+        d'estimation : ils servent à mesurer la performance du modèle en production.
+
+        Un prix par bien, dans l'ordre de la requête. Un nouvel envoi remplace le précédent.
+        """
+        store: PredictionStore = request.app.state.store
+        logged = store.count_request(body.request_id)
+        if logged == 0:  # le journal est écrit juste après la réponse : réessayer plus tard
+            raise HTTPException(
+                status.HTTP_404_NOT_FOUND,
+                f"Aucune prédiction journalisée pour la requête {body.request_id}",
+            )
+        if logged != len(body.actual):
+            raise HTTPException(
+                status.HTTP_422_UNPROCESSABLE_CONTENT,
+                f"{len(body.actual)} prix reçus pour {logged} biens estimés",
+            )
+        store.add_feedback(body.request_id, body.actual)
+        return FeedbackResponse(request_id=body.request_id, received=len(body.actual))
+
+    @app.get(
+        "/admin/monitoring",
+        response_model=MonitoringPage,
+        tags=["Administration"],
+        summary="Données de suivi (prédictions et vrais prix)",
+        dependencies=[Depends(require_admin_key)],
+        responses=admin_errors,
+    )
+    def monitoring(
+        request: Request,
+        since: Annotated[datetime | None, Query(description="Depuis cette date (UTC)")] = None,
+        request_prefix: Annotated[
+            str | None,
+            Query(pattern=r"^[A-Za-z0-9._-]{1,64}$", description="Ex. sim-neutre-"),
+        ] = None,
+        include_smoke: Annotated[
+            bool, Query(description="Inclure les tests de fumée du déploiement")
+        ] = False,
+        limit: Annotated[int, Query(ge=1, le=5000)] = 1000,
+        offset: Annotated[int, Query(ge=0)] = 0,
+    ) -> MonitoringPage:
+        """Prédictions dans l'ordre chronologique, avec leur vrai prix s'il est connu : la
+        matière du suivi du drift et du réentraînement."""
+        store: PredictionStore = request.app.state.store
+        total, rows = store.monitoring(since, request_prefix, include_smoke, limit, offset)
+        return MonitoringPage(total=total, items=[MonitoringRecord.model_validate(r) for r in rows])
 
     return app
 
