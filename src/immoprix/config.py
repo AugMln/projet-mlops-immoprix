@@ -77,11 +77,23 @@ MONITORING_PARAMS: dict = {
     "window_days": 7,
     "min_rows": 1000,
     "min_labeled_rows": 1000,
-    "feature_drift_threshold": 0.1,
+    "feature_drift_threshold": 0.25,
     "alert_drift_share": 0.1,
-    "alert_rmse_increase": 0.1,
+    "alert_rmse_increase": 0.15,
     "alert_min_coverage": 0.85,
 } | PARAMS.get("monitoring", {})
+RETRAIN_PARAMS: dict = {
+    "min_new_rows": 500,
+    "holdout_size": 0.3,
+    "n_trials": 20,
+    "cv_folds": 3,
+    "min_improvement": 0.02,
+    "min_confidence": 0.9,
+    "max_reference_degradation": 0.02,
+    "min_coverage": 0.85,
+    "bootstrap": 1000,
+} | PARAMS.get("retrain", {})
+RETRAIN_DIR = REPORTS_DIR / "retrain"
 # Analyses de drift (reports/drift/<nom>/) ; modifiable pour l'interface et les tests
 DRIFT_DIR = Path(os.getenv("IMMOPRIX_DRIFT_DIR") or REPORTS_DIR / "drift")
 

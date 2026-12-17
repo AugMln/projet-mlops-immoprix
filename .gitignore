@@ -33,3 +33,6 @@ htmlcov/
 
 # Rapports Evidently (HTML autonomes de ~4 Mo) : seuls les summary.json sont versionnés
 reports/drift/**/*.html
+reports/retrain/**/*.html
+# MLflow éphémère du workflow de réentraînement
+mlflow-retrain/

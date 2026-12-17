@@ -1,5 +1,5 @@
 {
-  "created_at": "2026-12-17T15:39:22+00:00",
+  "created_at": "2026-12-17T16:10:44+00:00",
   "rows": 5000,
   "labeled_rows": 5000,
   "model_versions": [
@@ -9,48 +9,47 @@
     "window_days": 7,
     "min_rows": 1000,
     "min_labeled_rows": 1000,
-    "feature_drift_threshold": 0.1,
+    "feature_drift_threshold": 0.25,
     "alert_drift_share": 0.1,
-    "alert_rmse_increase": 0.1,
+    "alert_rmse_increase": 0.15,
     "alert_min_coverage": 0.85
   },
   "status": "alerte",
   "drift_detected": true,
   "data_drift": {
     "method": "Wasserstein (normée)",
-    "feature_threshold": 0.1,
+    "feature_threshold": 0.25,
     "scores": {
-      "MedInc": 0.2531,
-      "HouseAge": 0.31,
-      "AveRooms": 0.0388,
-      "AveBedrms": 0.0487,
-      "Population": 0.0348,
-      "AveOccup": 0.0586,
-      "Latitude": 0.1955,
-      "Longitude": 0.2411
+      "MedInc": 0.2267,
+      "HouseAge": 0.3867,
+      "AveRooms": 0.0392,
+      "AveBedrms": 0.0563,
+      "Population": 0.0954,
+      "AveOccup": 0.0986,
+      "Latitude": 0.29,
+      "Longitude": 0.3508
     },
     "drifted_features": [
       "HouseAge",
-      "MedInc",
       "Longitude",
       "Latitude"
     ],
-    "drift_share": 0.5,
+    "drift_share": 0.375,
     "alert": true
   },
   "performance": {
-    "rmse": 0.4838,
-    "mae": 0.3303,
-    "mean_error": -0.0797,
-    "interval_coverage": 0.8494,
+    "rmse": 0.4942,
+    "mae": 0.3312,
+    "mean_error": -0.0805,
+    "interval_coverage": 0.8454,
     "reference": {
-      "rmse": 0.3795,
+      "rmse": 0.3721,
       "mae": 0.2432,
-      "mean_error": -0.0094,
-      "interval_coverage": 0.9011
+      "mean_error": -0.0126,
+      "interval_coverage": 0.8988
     },
-    "rmse_increase": 0.2749,
+    "rmse_increase": 0.3279,
     "alert": true
   },
-  "message": "Alerte : drift des données (HouseAge, MedInc, Longitude, Latitude) et performance dégradée (RMSE 0.484, +27% ; fourchette 85%)."
+  "message": "Alerte : drift des données (HouseAge, Longitude, Latitude) et performance dégradée (RMSE 0.494, +33% ; fourchette 85%)."
 }

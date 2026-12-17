@@ -42,17 +42,17 @@ if perf:
     cols[3].metric(
         "RMSE",
         f"{perf['rmse']:.3f}",
-        f"{perf['rmse_increase']:+.0%} vs test",
+        f"{perf['rmse_increase']:+.0%} vs référence",
         delta_color="inverse",
-        help=f"Jeu de test : {perf['reference']['rmse']:.3f}. Fourchette à 90 % : "
+        help=f"Référence : {perf['reference']['rmse']:.3f}. Fourchette à 90 % : "
         f"{perf['interval_coverage']:.0%} des vrais prix dedans.",
     )
 
 if drift:
     st.subheader("Distance de chaque feature à la référence")
     st.caption(
-        f"{drift['method']} entre le trafic analysé et le jeu de test ; drift au-delà de "
-        f"{drift['feature_threshold']}."
+        f"{drift['method']} entre le trafic analysé et la référence (moitié du jeu de "
+        f"test) ; drift au-delà de {drift['feature_threshold']}."
     )
     st.dataframe(
         analysis.feature_table(),

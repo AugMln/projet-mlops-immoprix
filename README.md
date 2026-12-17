@@ -493,21 +493,22 @@ par l'API, avec la clé admin, sans accès direct à la base.
 
 ### Simulation de trafic (`src/immoprix/monitoring/simulate.py`)
 
-`make simulate SCENARIO=<nom>` (ou `SCENARIO=tous`) tire 1 000 secteurs du **jeu de test**
-(jamais vus à l'entraînement), les modifie selon le scénario, les envoie à l'API (`API_URL`)
-par lots `sim-<scénario>-<exécution>-<n>`, puis envoie leurs vrais prix :
+`make simulate SCENARIO=<nom>` (ou `SCENARIO=tous`) tire 1 000 secteurs de la **moitié
+« trafic » du jeu de test** (jamais vue à l'entraînement), les modifie selon le scénario,
+les envoie à l'API (`API_URL`) par lots `sim-<scénario>-<exécution>-<n>`, puis envoie leurs
+vrais prix :
 
 | Scénario | Entrées | Vrais prix | RMSE mesuré | Couverture 90 % |
 |---|---|---|---|---|
-| `neutre` | inchangées | inchangés | 0,397 | 90 % |
-| `hausse_revenus` | revenu × 1,3 | × 1,12 | 0,462 | 89 % |
-| `vieillissement` | logements + 15 ans | × 0,92 | 0,410 | 88 % |
-| `concentration_geo` | baie de San Francisco seulement | inchangés | 0,415 | 93 % |
-| `marche_en_hausse` | inchangées | × 1,25 | **0,678** | **65 %** |
+| `neutre` | inchangées | inchangés | 0,399 | 91 % |
+| `hausse_revenus` | revenu × 1,3 | × 1,12 | 0,461 | 88 % |
+| `vieillissement` | logements + 15 ans | × 0,92 | 0,424 | 88 % |
+| `concentration_geo` | baie de San Francisco seulement | inchangés | 0,439 | 92 % |
+| `marche_en_hausse` | inchangées | × 1,25 | **0,690** | **64 %** |
 
 Mesures faites sur la stack Docker (API + Postgres) : 5 000 estimations, chaque vrai prix
-rattaché à la bonne estimation. Les scénarios n'ont pas les mêmes effets : la
-concentration géographique change les entrées sans dégrader le modèle, alors que le marché
+rattaché à la bonne estimation. Les scénarios n'ont pas les mêmes effets : le
+vieillissement décale fortement une entrée en dégradant peu le modèle, alors que le marché
 en hausse dégrade fortement le modèle avec des entrées inchangées (drift de concept). D'où
 les deux indicateurs suivis : drift des données et performance.
 
@@ -517,34 +518,43 @@ Ici, on les envoie juste après.
 ### Drift et performance (`src/immoprix/monitoring/drift.py`)
 
 `make drift` analyse les 7 derniers jours du journal (lu par `/admin/monitoring`) ;
-`make drift-scenarios` produit une analyse par scénario simulé. Référence : le **jeu de
-test** avec les prédictions du modèle servi. Il vient du même découpage aléatoire que le
-train, donc même distribution, et il donne un RMSE de référence honnête (0,380) ; sur le
-train, le RMSE serait trop optimiste.
+`make drift-scenarios` produit une analyse par scénario simulé. Référence : la **moitié
+« référence » du jeu de test** (1 967 secteurs) avec les prédictions du modèle servi. Le jeu
+de test vient du même découpage aléatoire que le train, donc même distribution, et il donne
+un RMSE de référence honnête (0,372) ; sur le train, le RMSE serait trop optimiste.
+
+**Pourquoi deux moitiés** (`src/immoprix/monitoring/datasets.py`) : au départ, la
+simulation tirait son trafic dans le jeu de test entier, c'est-à-dire dans la référence
+elle-même. Le trafic « neutre » ressemblait alors trop à la référence, ce qui sous-estimait
+le bruit et faussait les seuils, et un challenger réentraîné sur ce trafic aurait été jugé
+sur des biens qu'il avait vus. Le jeu de test est donc coupé en deux moitiés disjointes et
+fixes : la **référence** (drift et évaluation) et le **réservoir de trafic** (simulation).
 
 Deux indicateurs, parce qu'un drift de concept ne se voit pas dans les entrées :
 
 | Indicateur | Mesure (Evidently) | Alerte (`params.yaml`, section `monitoring`) |
 |---|---|---|
-| **Drift des données** | distance de Wasserstein normée de chaque feature | dès qu'une feature dépasse 0,1 |
-| **Performance** | RMSE, erreur moyenne, couverture de la fourchette, sur les biens dont le vrai prix est connu | RMSE > référence + 10 %, ou couverture < 85 % |
+| **Drift des données** | distance de Wasserstein normée de chaque feature | dès qu'une feature dépasse 0,25 |
+| **Performance** | RMSE, erreur moyenne, couverture de la fourchette, sur les biens dont le vrai prix est connu | RMSE > référence + 15 %, ou couverture < 85 % |
 
 Résultats sur les 5 scénarios simulés (1 000 estimations chacun, stack Docker) :
 
-| Scénario | Features en drift | RMSE (réf. 0,380) | Fourchette | Décision |
+| Scénario | Features en drift | RMSE (réf. 0,372) | Fourchette | Décision |
 |---|---|---|---|---|
-| `neutre` | aucune (max 0,046) | 0,397 (+5 %) | 90 % | ✅ pas d'alerte |
-| `hausse_revenus` | MedInc (0,74) | 0,462 (+22 %) | 89 % | ⚠️ données + performance |
-| `vieillissement` | HouseAge (1,21) | 0,410 (+8 %) | 88 % | ⚠️ données |
-| `concentration_geo` | 6 sur 8 (Longitude 1,33, Latitude 1,09…) | 0,415 (+9 %) | 93 % | ⚠️ données |
-| `marche_en_hausse` | aucune | **0,677 (+79 %)** | **65 %** | ⚠️ performance seule |
+| `neutre` | aucune (max 0,10) | 0,399 (+7 %) | 91 % | ✅ pas d'alerte |
+| `hausse_revenus` | MedInc (0,71) | 0,461 (+24 %) | 88 % | ⚠️ données + performance |
+| `vieillissement` | HouseAge (1,29) | 0,424 (+14 %) | 88 % | ⚠️ données |
+| `concentration_geo` | 5 sur 8 (Longitude 1,37, Latitude 1,11…) | 0,439 (+18 %) | 92 % | ⚠️ données + performance |
+| `marche_en_hausse` | aucune | **0,690 (+86 %)** | **64 %** | ⚠️ performance seule |
 
-**Taille minimale : 1 000 estimations** (`min_rows`), mesurée et non choisie au hasard. Sur
-le scénario neutre, le simple bruit d'échantillonnage déclenche une alerte 10 fois sur 10 à
-200 estimations, 4 fois sur 20 à 500, et 0 fois sur 20 à 700, mais sans marge. À 1 000, il
-n'y a plus de fausse alerte, et la marge est confortable : distance max 0,077 pour un seuil
-de 0,1, RMSE +4,7 % pour un seuil de +10 %. En dessous de cette taille, l'analyse conclut
-« insuffisant ».
+**Seuils et taille minimale mesurés, pas choisis au hasard.** Sur le scénario neutre, 50
+tirages de 1 000 estimations (trafic sans aucun drift) donnent une distance maximale de
+0,123, un RMSE au plus 11,7 % au-dessus de la référence et une couverture d'au moins
+89,3 % : c'est le bruit d'échantillonnage. Les seuils (0,25 ; +15 % ; 85 %) sont posés
+au-dessus de ce bruit, et bien en dessous des drifts simulés (distance ≥ 0,43 sur les
+features décalées). Sous **1 000 estimations** (`min_rows`), le bruit grandit : à 700,
+6 tirages sur 20 dépassaient une distance de 0,1. En dessous de cette taille, l'analyse
+conclut « insuffisant ».
 
 Sorties dans `reports/drift/<nom>/` : `summary.json` (indicateurs, décision, versionné) et
 deux rapports Evidently autonomes, `donnees.html` et `performance.html`. Ils pèsent environ
@@ -559,16 +569,88 @@ lecture seule dans le conteneur de l'interface.
 | ![Drift de concept](reports/monitoring/01_drift_marche_en_hausse.png) Marché en hausse : performance seule | ![Concentration](reports/monitoring/02_drift_concentration_geo.png) Concentration géographique |
 | ![Neutre](reports/monitoring/03_drift_neutre.png) Neutre : pas d'alerte | ![Evidently données](reports/monitoring/04_evidently_donnees_concentration_geo.png) Rapport Evidently (données) |
 
+### Réentraînement (`src/immoprix/monitoring/retrain.py`, workflow `retrain.yml`)
+
+Le workflow **Réentraînement** tourne chaque lundi (6 h UTC) et peut être lancé à la main
+depuis l'onglet Actions (options : forcer sans alerte, trafic analysé, essais Optuna). En
+local : `make retrain` (serveur MLflow lancé), par exemple
+`make retrain RETRAIN_ARGS="--request-prefix sim-hausse_revenus-"`.
+
+1. **Déclencheur** : l'analyse de drift des 7 derniers jours de production, lue par l'API.
+   Sans alerte, rien n'est réentraîné (sauf `--force`).
+2. **Données** : il faut au moins 500 vrais prix récents. Ils sont coupés en deux : 70 %
+   rejoignent le train, 30 % forment un **holdout** pour juger. Un même secteur (trafic
+   rejoué) ne peut pas être des deux côtés : découpage par groupe sur ses features.
+3. **Challenger** : même famille que le champion (LightGBM, features enrichies), Optuna
+   avec un budget réduit (20 essais, CV 3 plis). Le 1er essai reprend les réglages du
+   champion : Optuna ne peut que faire au moins aussi bien. Puis fourchette conforme à 90 %.
+   Tout est tracé dans MLflow (en CI, une base SQLite propre au run, jointe aux artefacts).
+4. **Décision** (section `retrain` de `params.yaml`). Le challenger est retenu seulement si
+   les quatre critères sont remplis :
+
+| Critère | Seuil |
+|---|---|
+| Gain de RMSE sur le holdout (données récentes) | ≥ 2 % |
+| Bootstrap apparié : part des rééchantillonnages du holdout où le challenger gagne | ≥ 90 % |
+| Perte de RMSE sur la référence fixe (moitié « référence » du test) | ≤ 2 % |
+| Couverture de la fourchette sur le holdout | ≥ 85 % |
+
+   Le holdout ne compte que quelques centaines de biens : un gain de 2 % peut venir du
+   hasard. Le bootstrap apparié vérifie qu'il tient sur des rééchantillonnages, avec les
+   mêmes biens pour les deux modèles. La référence fixe vérifie que le modèle n'oublie pas
+   le marché « normal » en s'adaptant au récent.
+5. **Pull Request** : si le challenger est retenu, il est exporté dans `models/` (version
+   du champion + 1), et le workflow pousse une branche `retrain/<id>` et ouvre une PR. Le
+   corps de la PR est la comparaison (`reports/retrain/<id>/comparison.md`). La PR étant
+   ouverte avec `GITHUB_TOKEN`, GitHub n'y lance pas la CI d'office : le workflow la lance
+   lui-même sur la branche (`gh workflow run ci.yml`). **La validation reste humaine** :
+   fusionner la PR déclenche la CI puis le CD (Render, test de fumée), comme tout commit.
+   Ensuite, `make promote` enregistre le modèle dans le Registry local (il n'y existe pas
+   encore : il a été entraîné sur le runner) et lui donne l'alias `champion`.
+
+Deux essais locaux, sur le trafic simulé de la stack Docker (1 000 estimations, 20 essais
+Optuna, environ 6 minutes chacun) :
+
+| | `hausse_revenus` (alerte) | `neutre` forcé (pas d'alerte) |
+|---|---|---|
+| RMSE holdout : champion → challenger | 0,479 → 0,469 (**−2,1 %**) | 0,407 → 0,400 (−1,9 %) |
+| Bootstrap : le challenger gagne | 96 % | 93 % |
+| RMSE référence fixe | −1,0 % | −1,1 % |
+| Couverture holdout | 90 % | 91 % |
+| Décision | ✅ challenger v2 proposé | ❌ gain < 2 %, champion conservé |
+
+Rapports : [`reports/retrain/demo-hausse_revenus/comparison.md`](reports/retrain/demo-hausse_revenus/comparison.md)
+et [`reports/retrain/demo-neutre-force/comparison.md`](reports/retrain/demo-neutre-force/comparison.md).
+
+**Ce que montrent ces essais.** Les gains sont modestes. 700 secteurs de plus améliorent
+déjà le modèle d'environ 2 %, même sans drift (essai `neutre`). La hausse des revenus
+n'apporte qu'un peu plus. LightGBM s'adapte mal à des revenus hors de sa plage
+d'apprentissage, et 700 exemples récents pèsent peu face à 15 740. Le seuil de 2 % est donc
+juste au-dessus de l'effet « plus de données ». C'est pour cela que la décision exige
+aussi une alerte de drift et un bootstrap. Avec les réglages d'Optuna, le 1er essai
+(réglages du champion) est resté le meilleur sur `hausse_revenus`. Le drift de concept
+(`marche_en_hausse`, prix × 1,25) demanderait plutôt une cible corrigée de l'inflation
+qu'un réentraînement.
+
+**Limites assumées :**
+- `dvc.lock` n'est pas mis à jour par la PR : `models/` y reste l'export du champion
+  d'origine (étape `export`). `dvc repro` reconstruirait le champion v1 ; le modèle
+  réentraîné est versionné par git (`models/`) et tracé par son rapport.
+- Le MLflow de la CI est éphémère : ses runs (essais Optuna, modèle) sont dans l'artefact
+  `retrain-<id>` du workflow (90 jours), pas dans le serveur MLflow local.
+- En production, la fenêtre de 7 jours doit contenir au moins 1 000 estimations, dont 500
+  avec leur vrai prix. Sinon, l'analyse conclut « insuffisant » et rien n'est réentraîné.
+
 ## Structure
 
 ```
-src/immoprix/   code Python (données, entraînement, API, drift)
+src/immoprix/   code Python (données, entraînement, API, drift, réentraînement)
 notebooks/      analyse exploratoire et analyse SHAP
 app/            interface Streamlit
 tests/          tests pytest
 scripts/        test de fumée d'une API déployée, comparaison des serveurs
-.github/        workflows GitHub Actions (CI, CD)
+.github/        workflows GitHub Actions (CI, CD, réentraînement)
 models/         modèle exporté utilisé par l'API
 data/           données (gérées par DVC, hors git)
-reports/        rapports générés (drift, figures)
+reports/        rapports générés (drift, réentraînement, figures)
 ```

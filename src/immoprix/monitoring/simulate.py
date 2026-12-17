@@ -2,8 +2,9 @@
 
     python -m immoprix.monitoring.simulate --scenario neutre [--rows 1000] [--url URL]
 
-Chaque scénario part de secteurs du jeu de test (jamais vus à l'entraînement), puis les
-modifie pour imiter une évolution du marché :
+Chaque scénario part de secteurs de la moitié « trafic » du jeu de test (jamais vus à
+l'entraînement, disjoints de la référence : voir `datasets.py`), puis les modifie pour
+imiter une évolution du marché :
 
 | Scénario            | Entrées envoyées à l'API              | Vrais prix                    |
 |---------------------|---------------------------------------|-------------------------------|
@@ -29,8 +30,9 @@ from dataclasses import dataclass
 import numpy as np
 import pandas as pd
 
-from immoprix.config import FEATURE_BOUNDS, FEATURES, TARGET, TARGET_CAP, TEST_PATH
+from immoprix.config import FEATURE_BOUNDS, FEATURES, TARGET, TARGET_CAP
 from immoprix.console import utf8_console
+from immoprix.monitoring.datasets import traffic_pool
 from immoprix.ui.client import ApiClient
 from immoprix.ui.settings import UISettings
 
@@ -85,24 +87,12 @@ SCENARIOS: dict[str, Scenario] = {
 }
 
 
-def reference_pool() -> pd.DataFrame:
-    """Secteurs du jeu de test (produit par `dvc repro`, sinon reconstruit depuis sklearn)."""
-    if TEST_PATH.exists():
-        df = pd.read_csv(TEST_PATH)
-    else:
-        from immoprix.data import clean, fetch_raw, split
-
-        _, X_test, _, y_test = split(clean(fetch_raw()))
-        df = X_test.assign(**{TARGET: y_test})
-    return df[FEATURES + [TARGET]].reset_index(drop=True)
-
-
 def make_scenario(
     name: str, n: int, seed: int = 0, pool: pd.DataFrame | None = None
 ) -> pd.DataFrame:
     """n secteurs du scénario : 8 features + vrai prix (MedHouseVal), déterministe."""
     scenario = SCENARIOS[name]
-    candidates = scenario.pool(reference_pool() if pool is None else pool)
+    candidates = scenario.pool(traffic_pool() if pool is None else pool)
     sample = candidates.sample(n, replace=n > len(candidates), random_state=seed)
     return scenario.transform(sample.reset_index(drop=True))[FEATURES + [TARGET]]
 

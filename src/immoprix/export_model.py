@@ -8,7 +8,7 @@ models/model.joblib, et lit models/metadata.json (version, métriques, fourchett
 
 import json
 from datetime import UTC, datetime
-from importlib.metadata import version
+from importlib.metadata import version as version_of
 from typing import Any
 
 import joblib
@@ -31,21 +31,26 @@ from immoprix.tracking import setup_mlflow
 RUNTIME_PACKAGES = ["scikit-learn", "lightgbm", "numpy", "pandas"]
 
 
-def export_champion(alias: str = CHAMPION_ALIAS) -> dict[str, Any]:
-    client = MlflowClient()
-    mv = client.get_model_version_by_alias(REGISTERED_MODEL_NAME, alias)
-    model = mlflow.sklearn.load_model(f"models:/{REGISTERED_MODEL_NAME}@{alias}")
-    if not isinstance(model, ConformalRegressor):
-        raise TypeError(f"Modèle sans fourchettes ({type(model).__name__}) : export refusé")
-
-    metrics = client.get_run(mv.run_id).data.metrics
-    metadata = {
+def build_metadata(
+    model: ConformalRegressor,
+    *,
+    version: int,
+    alias: str,
+    run_id: str,
+    family: str | None,
+    feature_set: str | None,
+    metrics: dict[str, float],
+    data: dict[str, Any] | None = None,
+    extra: dict[str, Any] | None = None,
+) -> dict[str, Any]:
+    """Métadonnées lues par l'API (version, fourchette, métriques) : champion ou challenger."""
+    return {
         "model_name": REGISTERED_MODEL_NAME,
-        "model_version": int(mv.version),
+        "model_version": version,
         "alias": alias,
-        "run_id": mv.run_id,
-        "model_family": mv.tags.get("model_family"),
-        "feature_set": mv.tags.get("feature_set"),
+        "run_id": run_id,
+        "model_family": family,
+        "feature_set": feature_set,
         "features": FEATURES,
         "feature_bounds": FEATURE_BOUNDS,
         "target_unit": "100 K$",
@@ -56,14 +61,37 @@ def export_champion(alias: str = CHAMPION_ALIAS) -> dict[str, Any]:
             "min_scale": model.min_scale,
         },
         "metrics": {k: round(v, 4) for k, v in sorted(metrics.items()) if k.startswith("test_")},
-        "data": {k: v for k, v in mv.tags.items() if k.startswith("data_md5_")},
-        "packages": {p: version(p) for p in RUNTIME_PACKAGES},
+        "data": data or {},
+        "packages": {p: version_of(p) for p in RUNTIME_PACKAGES},
         "exported_at": datetime.now(UTC).isoformat(timespec="seconds"),
+        **(extra or {}),
     }
 
+
+def write_model(model: ConformalRegressor, metadata: dict[str, Any]) -> None:
     MODEL_PATH.parent.mkdir(parents=True, exist_ok=True)
     joblib.dump(model, MODEL_PATH, compress=3)
     METADATA_PATH.write_text(json.dumps(metadata, indent=2, ensure_ascii=False), encoding="utf-8")
+
+
+def export_champion(alias: str = CHAMPION_ALIAS) -> dict[str, Any]:
+    client = MlflowClient()
+    mv = client.get_model_version_by_alias(REGISTERED_MODEL_NAME, alias)
+    model = mlflow.sklearn.load_model(f"models:/{REGISTERED_MODEL_NAME}@{alias}")
+    if not isinstance(model, ConformalRegressor):
+        raise TypeError(f"Modèle sans fourchettes ({type(model).__name__}) : export refusé")
+
+    metadata = build_metadata(
+        model,
+        version=int(mv.version),
+        alias=alias,
+        run_id=mv.run_id,
+        family=mv.tags.get("model_family"),
+        feature_set=mv.tags.get("feature_set"),
+        metrics=client.get_run(mv.run_id).data.metrics,
+        data={k: v for k, v in mv.tags.items() if k.startswith("data_md5_")},
+    )
+    write_model(model, metadata)
     return metadata
 
 

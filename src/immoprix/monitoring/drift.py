@@ -5,9 +5,10 @@
     python -m immoprix.monitoring.drift --scenario tous
 
 Compare les estimations du journal (lues par l'API : `/admin/monitoring`) à la référence :
-le jeu de test, jamais vu à l'entraînement, avec les prédictions du modèle servi. Le jeu de
-test vient du même découpage aléatoire que le train : même distribution, et il donne un
-RMSE de référence honnête (le RMSE sur le train serait trop optimiste).
+la moitié « référence » du jeu de test (jamais vue à l'entraînement ni par la simulation,
+voir `datasets.py`), avec les prédictions du modèle servi. Le jeu de test vient du même
+découpage aléatoire que le train : même distribution, et il donne un RMSE de référence
+honnête (le RMSE sur le train serait trop optimiste).
 
 Deux indicateurs, car un drift de concept ne se voit pas dans les entrées :
 - **drift des données** : distance de Wasserstein normée de chaque feature (Evidently) ;
@@ -30,9 +31,10 @@ import joblib
 import numpy as np
 import pandas as pd
 
-from immoprix.config import DRIFT_DIR, FEATURES, MODEL_PATH, MONITORING_PARAMS, TARGET, TEST_PATH
+from immoprix.config import DRIFT_DIR, FEATURES, MODEL_PATH, MONITORING_PARAMS, TARGET
 from immoprix.console import utf8_console
-from immoprix.monitoring.simulate import SCENARIOS, reference_pool
+from immoprix.monitoring.datasets import reference_set
+from immoprix.monitoring.simulate import SCENARIOS
 from immoprix.ui.client import ApiClient
 from immoprix.ui.settings import UISettings
 
@@ -40,8 +42,8 @@ ACTUAL, PREDICTION = "actual", "prediction"
 
 
 def reference_frame(model_path: Path = MODEL_PATH) -> pd.DataFrame:
-    """Jeu de test + prédictions du modèle servi : la référence des deux indicateurs."""
-    ref = pd.read_csv(TEST_PATH) if TEST_PATH.exists() else reference_pool()
+    """Moitié « référence » du test + prédictions du modèle : référence des deux indicateurs."""
+    ref = reference_set()
     model = joblib.load(model_path)
     pred, lower, upper = model.predict_interval(ref[FEATURES])
     return ref[FEATURES].assign(

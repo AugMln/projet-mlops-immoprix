@@ -1,0 +1,95 @@
+{
+  "id": "demo-neutre-force",
+  "created_at": "2026-12-17T16:17:26+00:00",
+  "champion_version": 1,
+  "accepted": false,
+  "params": {
+    "min_new_rows": 500,
+    "holdout_size": 0.3,
+    "n_trials": 20,
+    "cv_folds": 3,
+    "min_improvement": 0.02,
+    "min_confidence": 0.9,
+    "max_reference_degradation": 0.02,
+    "min_coverage": 0.85,
+    "bootstrap": 1000
+  },
+  "drift": {
+    "status": "ok",
+    "message": "Pas de drift des données, performance stable (RMSE 0.399, +7%).",
+    "rows": 1000,
+    "labeled_rows": 1000
+  },
+  "reason": "critère(s) non rempli(s) : le champion reste en place",
+  "checks": [
+    {
+      "label": "gain de RMSE sur les données récentes : +1.9% (exigé : au moins 2%)",
+      "ok": false
+    },
+    {
+      "label": "le challenger gagne dans 93% des rééchantillonnages bootstrap (exigé : 90%)",
+      "ok": true
+    },
+    {
+      "label": "RMSE sur la référence fixe : -1.1% (tolérance : +2%)",
+      "ok": true
+    },
+    {
+      "label": "couverture de la fourchette sur les données récentes : 91% (exigé : 85%)",
+      "ok": true
+    }
+  ],
+  "gain": 0.01927413546351575,
+  "confidence": 0.928,
+  "reference_degradation": -0.01073802486792208,
+  "comparison": {
+    "holdout": {
+      "champion": {
+        "rmse": 0.4073174313893039,
+        "mae": 0.2469805225961904,
+        "interval_coverage": 0.91
+      },
+      "challenger": {
+        "rmse": 0.39946674004005517,
+        "mae": 0.24207478465009918,
+        "interval_coverage": 0.9066666666666666
+      }
+    },
+    "reference": {
+      "champion": {
+        "rmse": 0.37214958599824144,
+        "mae": 0.24323944273411705,
+        "interval_coverage": 0.8988307066598882
+      },
+      "challenger": {
+        "rmse": 0.3681534344892054,
+        "mae": 0.23975126614655184,
+        "interval_coverage": 0.8993390950686324
+      }
+    }
+  },
+  "data": {
+    "recent_rows": 1000,
+    "labeled_rows": 1000,
+    "fit_rows": 700,
+    "holdout_rows": 300,
+    "train_rows": 15740,
+    "reference_rows": 1967
+  },
+  "training": {
+    "family": "lightgbm",
+    "feature_set": "engineered",
+    "n_trials": 20,
+    "run_id": "c75a2e1335d1464ebd0bd61e14662e3d",
+    "best_params": {
+      "n_estimators": 1000,
+      "learning_rate": 0.016884089541234985,
+      "num_leaves": 178,
+      "min_child_samples": 7,
+      "subsample": 0.9731121413638102,
+      "colsample_bytree": 0.41121132547778527,
+      "reg_lambda": 2.397838564290214
+    },
+    "best_trial": 12
+  }
+}

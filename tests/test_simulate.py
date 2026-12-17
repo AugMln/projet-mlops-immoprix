@@ -82,13 +82,23 @@ def test_feedback_for_unknown_request_fails_after_retries(client):
 
 def test_cli_runs_every_scenario(client, pool, monkeypatch, capsys):
     monkeypatch.setattr(simulate, "ApiClient", lambda *args: client)
-    monkeypatch.setattr(simulate, "reference_pool", lambda: pool)
+    monkeypatch.setattr(simulate, "traffic_pool", lambda: pool)
     simulate.main(["--scenario", "tous", "--rows", "50"])
     lines = capsys.readouterr().out.splitlines()
     assert [line.split()[0] for line in lines] == list(simulate.SCENARIOS)
     assert len(client.monitoring()) == 50 * len(simulate.SCENARIOS)
 
 
-def test_reference_pool_is_the_test_split():
-    df = simulate.reference_pool()
-    assert list(df.columns) == FEATURES + [TARGET] and len(df) > 3000
+def test_reference_and_traffic_are_disjoint_halves_of_the_test_set():
+    """Sans fuite : la simulation ne tire jamais un secteur de la référence (ni du train)."""
+    from immoprix.monitoring import datasets
+
+    ref, traffic, train = datasets.reference_set(), datasets.traffic_pool(), datasets.train_set()
+    assert list(ref.columns) == list(traffic.columns) == FEATURES + [TARGET]
+    assert abs(len(ref) - len(traffic)) <= 1 and len(ref) > 1500
+
+    def keys(df):
+        return set(pd.util.hash_pandas_object(df[FEATURES], index=False))
+
+    assert not keys(ref) & keys(traffic)
+    assert not keys(train) & (keys(ref) | keys(traffic))

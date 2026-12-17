@@ -25,12 +25,25 @@ tuning:
 
 monitoring: # suivi en production (src/immoprix/monitoring/drift.py)
   window_days: 7 # fenêtre analysée en production
-  # Taille minimale mesurée sur le scénario neutre (jeu de test, sans drift) : 10/10 fausses
-  # alertes à 200 estimations, 4/20 à 500, 0/20 à 700 (sans marge), 0/10 à 1 000 (distance max
-  # 0,077 pour un seuil de 0,1 ; RMSE +4,7 % pour un seuil de +10 %)
+  # Seuils mesurés : scénario neutre (moitié « trafic » du test contre moitié « référence »),
+  # 50 tirages de 1 000 estimations -> distance max 0,123, RMSE max +11,7 %, couverture min
+  # 89,3 %. Drifts simulés : distance >= 0,43 sur les features décalées, RMSE +14 % à +86 %.
+  # Sous 1 000 estimations, le bruit d'échantillonnage dépasse ces seuils (700 : 6/20 fausses
+  # alertes au seuil 0,1) : pas de conclusion.
   min_rows: 1000 # en dessous : pas de conclusion (trop peu d'estimations)
   min_labeled_rows: 1000 # vrais prix connus nécessaires pour juger la performance
-  feature_drift_threshold: 0.1 # distance de Wasserstein normée au-delà de laquelle une feature dérive
+  feature_drift_threshold: 0.25 # distance de Wasserstein normée au-delà de laquelle une feature dérive
   alert_drift_share: 0.1 # part de features en drift qui déclenche l'alerte (0,1 : dès 1 sur 8)
-  alert_rmse_increase: 0.1 # alerte si le RMSE dépasse celui du jeu de test de plus de 10 %
+  alert_rmse_increase: 0.15 # alerte si le RMSE dépasse celui de la référence de plus de 15 %
   alert_min_coverage: 0.85 # alerte si moins de 85 % des vrais prix tombent dans la fourchette à 90 %
+
+retrain: # réentraînement (src/immoprix/monitoring/retrain.py, workflow retrain.yml)
+  min_new_rows: 500 # vrais prix récents nécessaires pour réentraîner
+  holdout_size: 0.3 # part des données récentes gardée pour juger champion et challenger
+  n_trials: 20 # essais Optuna (budget réduit ; le 1er essai reprend les réglages du champion)
+  cv_folds: 3
+  min_improvement: 0.02 # gain de RMSE exigé sur les données récentes (holdout)
+  min_confidence: 0.9 # part des rééchantillonnages bootstrap où le challenger gagne
+  max_reference_degradation: 0.02 # perte de RMSE tolérée sur la référence fixe
+  min_coverage: 0.85 # couverture minimale de la fourchette du challenger (holdout)
+  bootstrap: 1000

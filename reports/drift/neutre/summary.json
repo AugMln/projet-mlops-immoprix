@@ -1,5 +1,5 @@
 {
-  "created_at": "2026-12-17T15:39:04+00:00",
+  "created_at": "2026-12-17T16:10:25+00:00",
   "rows": 1000,
   "labeled_rows": 1000,
   "model_versions": [
@@ -9,43 +9,43 @@
     "window_days": 7,
     "min_rows": 1000,
     "min_labeled_rows": 1000,
-    "feature_drift_threshold": 0.1,
+    "feature_drift_threshold": 0.25,
     "alert_drift_share": 0.1,
-    "alert_rmse_increase": 0.1,
+    "alert_rmse_increase": 0.15,
     "alert_min_coverage": 0.85
   },
   "status": "ok",
   "drift_detected": false,
   "data_drift": {
     "method": "Wasserstein (normée)",
-    "feature_threshold": 0.1,
+    "feature_threshold": 0.25,
     "scores": {
-      "MedInc": 0.041,
-      "HouseAge": 0.0156,
-      "AveRooms": 0.0346,
-      "AveBedrms": 0.0371,
-      "Population": 0.0439,
-      "AveOccup": 0.0432,
-      "Latitude": 0.0458,
-      "Longitude": 0.038
+      "MedInc": 0.0473,
+      "HouseAge": 0.0751,
+      "AveRooms": 0.0381,
+      "AveBedrms": 0.0405,
+      "Population": 0.0896,
+      "AveOccup": 0.0522,
+      "Latitude": 0.0852,
+      "Longitude": 0.097
     },
     "drifted_features": [],
     "drift_share": 0.0,
     "alert": false
   },
   "performance": {
-    "rmse": 0.3974,
-    "mae": 0.2468,
-    "mean_error": -0.0069,
-    "interval_coverage": 0.903,
+    "rmse": 0.3992,
+    "mae": 0.2485,
+    "mean_error": -0.0108,
+    "interval_coverage": 0.906,
     "reference": {
-      "rmse": 0.3795,
+      "rmse": 0.3721,
       "mae": 0.2432,
-      "mean_error": -0.0094,
-      "interval_coverage": 0.9011
+      "mean_error": -0.0126,
+      "interval_coverage": 0.8988
     },
-    "rmse_increase": 0.0471,
+    "rmse_increase": 0.0727,
     "alert": false
   },
-  "message": "Pas de drift des données, performance stable (RMSE 0.397, +5%)."
+  "message": "Pas de drift des données, performance stable (RMSE 0.399, +7%)."
 }

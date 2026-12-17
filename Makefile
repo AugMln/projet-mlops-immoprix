@@ -1,4 +1,4 @@
-.PHONY: install data data-push mlflow-server train tune register export promote mlflow-report api ui test test-fast smoke lint format pre-commit simulate drift drift-scenarios mlflow-serve compare-serving docker-build docker-run compose-up compose-down
+.PHONY: install data data-push mlflow-server train tune register export promote mlflow-report api ui test test-fast smoke lint format pre-commit simulate drift drift-scenarios retrain mlflow-serve compare-serving docker-build docker-run compose-up compose-down
 
 MLFLOW_PORT ?= 5000
 # Serveur MLflow local, transmis aux commandes `mlflow` (qui ne lisent pas .env)
@@ -79,6 +79,12 @@ drift:
 # Une analyse par scénario simulé (après make simulate SCENARIO=tous)
 drift-scenarios:
 	uv run python -m immoprix.monitoring.drift --scenario tous
+
+# Réentraînement (comme retrain.yml) : drift, challenger, comparaison -> reports/retrain/
+# Serveur MLflow lancé. make retrain RETRAIN_ARGS="--force --request-prefix sim-hausse_revenus-"
+RETRAIN_ARGS ?=
+retrain:
+	uv run python -m immoprix.monitoring.retrain $(RETRAIN_ARGS)
 
 # Champion servi par MLflow (POST /invocations), à comparer à l'API FastAPI
 mlflow-serve:

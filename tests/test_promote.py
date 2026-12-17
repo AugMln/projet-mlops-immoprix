@@ -2,6 +2,7 @@
 
 import httpx
 import mlflow
+import mlflow.sklearn
 import pytest
 
 from immoprix import promote, registry
@@ -55,3 +56,34 @@ def test_cli_promotes_the_version_served_in_production(two_versions, monkeypatch
     monkeypatch.setattr(promote, "served_model", lambda url: {"version": 2, "commit": "def"})
     promote.main(["--url", "https://api.test"])
     assert _champion().tags["deployed_commit"] == "def"
+
+
+def test_retrained_model_missing_from_registry_is_registered_from_models_dir(
+    two_versions, tmp_path, monkeypatch
+):
+    """v3 réentraînée par retrain.yml (MLflow du runner) : absente du Registry local."""
+    import json
+    import shutil
+
+    from immoprix.config import METADATA_PATH, MODEL_PATH
+
+    models = tmp_path / "models"
+    models.mkdir()
+    shutil.copy(MODEL_PATH, models / "model.joblib")
+    meta = json.loads(METADATA_PATH.read_text(encoding="utf-8"))
+    meta |= {"model_version": 3, "alias": "challenger", "retrain": {"id": "r1"}}
+    (models / "metadata.json").write_text(json.dumps(meta), encoding="utf-8")
+    monkeypatch.setattr(promote, "MODEL_PATH", models / "model.joblib")
+    monkeypatch.setattr(promote, "METADATA_PATH", models / "metadata.json")
+
+    out = promote.promote(3, commit="c0ffee")
+    assert (out["version"], out["previous_champion"]) == (3, 1)
+    champion = _champion()
+    assert int(champion.version) == 3
+    assert champion.tags["source"] == "retrain.yml"
+    assert champion.tags["deployed_commit"] == "c0ffee"
+    loaded = mlflow.sklearn.load_model(f"models:/{REGISTERED_MODEL_NAME}@{CHAMPION_ALIAS}")
+    assert hasattr(loaded, "predict_interval")
+
+    with pytest.raises(mlflow.exceptions.MlflowException):  # ni au Registry ni dans models/
+        promote.promote(7)

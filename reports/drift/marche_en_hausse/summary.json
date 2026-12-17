@@ -1,5 +1,5 @@
 {
-  "created_at": "2026-12-17T15:39:15+00:00",
+  "created_at": "2026-12-17T16:10:36+00:00",
   "rows": 1000,
   "labeled_rows": 1000,
   "model_versions": [
@@ -9,43 +9,43 @@
     "window_days": 7,
     "min_rows": 1000,
     "min_labeled_rows": 1000,
-    "feature_drift_threshold": 0.1,
+    "feature_drift_threshold": 0.25,
     "alert_drift_share": 0.1,
-    "alert_rmse_increase": 0.1,
+    "alert_rmse_increase": 0.15,
     "alert_min_coverage": 0.85
   },
   "status": "alerte",
   "drift_detected": true,
   "data_drift": {
     "method": "Wasserstein (normée)",
-    "feature_threshold": 0.1,
+    "feature_threshold": 0.25,
     "scores": {
-      "MedInc": 0.041,
-      "HouseAge": 0.0156,
-      "AveRooms": 0.0346,
-      "AveBedrms": 0.0371,
-      "Population": 0.0439,
-      "AveOccup": 0.0432,
-      "Latitude": 0.0458,
-      "Longitude": 0.038
+      "MedInc": 0.0473,
+      "HouseAge": 0.0751,
+      "AveRooms": 0.0381,
+      "AveBedrms": 0.0405,
+      "Population": 0.0896,
+      "AveOccup": 0.0522,
+      "Latitude": 0.0852,
+      "Longitude": 0.097
     },
     "drifted_features": [],
     "drift_share": 0.0,
     "alert": false
   },
   "performance": {
-    "rmse": 0.6775,
-    "mae": 0.5096,
-    "mean_error": -0.467,
-    "interval_coverage": 0.649,
+    "rmse": 0.6904,
+    "mae": 0.517,
+    "mean_error": -0.4762,
+    "interval_coverage": 0.64,
     "reference": {
-      "rmse": 0.3795,
+      "rmse": 0.3721,
       "mae": 0.2432,
-      "mean_error": -0.0094,
-      "interval_coverage": 0.9011
+      "mean_error": -0.0126,
+      "interval_coverage": 0.8988
     },
-    "rmse_increase": 0.7855,
+    "rmse_increase": 0.8553,
     "alert": true
   },
-  "message": "Alerte : performance dégradée (RMSE 0.677, +79% ; fourchette 65%)."
+  "message": "Alerte : performance dégradée (RMSE 0.690, +86% ; fourchette 64%)."
 }
