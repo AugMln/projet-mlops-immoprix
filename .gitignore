@@ -11,8 +11,7 @@ mlruns/
 mlartifacts/
 mlflow.db
 
-# Données générées
-data/
+# Données : gérées par DVC (dvc.yaml), qui génère ses propres .gitignore dans data/
 
 # Divers
 .env

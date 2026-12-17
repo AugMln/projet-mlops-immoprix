@@ -21,6 +21,8 @@ uv sync
 
 | Commande             | Rôle                                                       |
 |----------------------|------------------------------------------------------------|
+| `make data`          | Rejoue le pipeline de données DVC (téléchargement, validation, split) |
+| `make data-push`     | Sauvegarde les données versionnées sur le remote DVC       |
 | `make mlflow-server` | Lance le serveur MLflow sur http://127.0.0.1:5000          |
 | `make train`         | Entraîne les modèles et les trace dans MLflow              |
 | `make export`        | Exporte le modèle `champion` vers `models/model.joblib`    |
@@ -44,6 +46,26 @@ Rapport complet : [`notebooks/01_eda.ipynb`](notebooks/01_eda.ipynb) (figures da
 
 Split 80/20 (`random_state=42`) : 15 740 lignes d'entraînement, 3 935 de test.
 
+## Mission 2 — Données versionnées et validées
+
+Les données ne sont pas dans git : elles sont produites et versionnées par **DVC**.
+
+```powershell
+uv run dvc repro   # ou : make data
+```
+
+| Étape (`dvc.yaml`) | Rôle | Sortie |
+|---|---|---|
+| `get_data` | Télécharge California Housing (scikit-learn) | `data/raw/california_housing.csv` |
+| `validate` | Contrôle le schéma **Pandera** : types, plages plausibles, pas de NA, `AveBedrms ≤ AveRooms`. Le pipeline s'arrête si les données sont invalides | `reports/data_validation.json` |
+| `prepare` | Nettoyage + split train / test (paramètres dans `params.yaml`) | `data/processed/train.csv`, `test.csv` |
+
+- `dvc.lock` enregistre l'empreinte de chaque fichier : `dvc repro` ne rejoue que ce qui a changé
+  (code, données ou paramètre), et `dvc status` indique si les données sont à jour.
+- Le contrat de données est défini dans `src/immoprix/schemas.py` ; les plages plausibles
+  (`FEATURE_BOUNDS` dans `config.py`) serviront aussi à valider les entrées de l'API.
+- Remote DVC : dossier local `../dvc-storage-immoprix` (`dvc push` / `dvc pull`).
+
 ## Structure
 
 ```
@@ -52,5 +74,6 @@ notebooks/      analyse exploratoire et analyse SHAP
 app/            interface Streamlit
 tests/          tests pytest
 models/         modèle exporté utilisé par l'API
+data/           données (gérées par DVC, hors git)
 reports/        rapports générés (drift, figures)
 ```

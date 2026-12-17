@@ -1,0 +1,33 @@
+# Pipeline de données (Mission 2). `dvc repro` ne rejoue que les étapes dont une
+# dépendance (code, données, paramètre de params.yaml) a changé.
+# Les étapes train et export seront ajoutées en 2.c / 2.e.
+stages:
+  get_data:
+    cmd: python -m immoprix.pipeline get-data
+    deps:
+      - src/immoprix/pipeline.py
+    outs:
+      - data/raw/california_housing.csv
+
+  validate:
+    cmd: python -m immoprix.pipeline validate
+    deps:
+      - data/raw/california_housing.csv
+      - src/immoprix/schemas.py
+      - src/immoprix/config.py
+    metrics:
+      - reports/data_validation.json:
+          cache: false
+
+  prepare:
+    cmd: python -m immoprix.pipeline prepare
+    deps:
+      - data/raw/california_housing.csv
+      - reports/data_validation.json # prepare passe après validate (qui échoue si invalide)
+      - src/immoprix/data.py
+    params:
+      - base.random_state
+      - prepare.test_size
+    outs:
+      - data/processed/train.csv
+      - data/processed/test.csv

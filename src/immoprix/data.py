@@ -9,6 +9,8 @@ Choix de préparation (justifiés dans notebooks/01_eda.ipynb) :
   l'API reçoive les features brutes.
 """
 
+from pathlib import Path
+
 import numpy as np
 import pandas as pd
 from sklearn.base import BaseEstimator, TransformerMixin
@@ -17,16 +19,25 @@ from sklearn.model_selection import train_test_split
 from sklearn.pipeline import Pipeline
 from sklearn.preprocessing import StandardScaler
 
-from immoprix.config import FEATURES, RANDOM_STATE, TARGET, TEST_SIZE
+from immoprix.config import FEATURES, RANDOM_STATE, TARGET, TARGET_CAP, TEST_SIZE
+from immoprix.schemas import validate_raw
 
-TARGET_CAP = 5.00001
 CLIPPED_FEATURES = ["AveRooms", "AveBedrms", "AveOccup", "Population"]
 
 
-def load_data() -> pd.DataFrame:
-    """Charge le jeu de données complet (8 features + cible MedHouseVal)."""
+def fetch_raw() -> pd.DataFrame:
+    """Télécharge le jeu de données depuis scikit-learn (8 features + cible MedHouseVal)."""
     df = fetch_california_housing(as_frame=True).frame
     return df[FEATURES + [TARGET]]
+
+
+def load_data(path: Path | None = None) -> pd.DataFrame:
+    """Charge le jeu brut (CSV produit par `dvc repro`, sinon scikit-learn) et le valide.
+
+    Lève `pandera.errors.SchemaErrors` si les données ne respectent pas le schéma.
+    """
+    df = pd.read_csv(path) if path is not None else fetch_raw()
+    return validate_raw(df)
 
 
 def clean(df: pd.DataFrame) -> pd.DataFrame:
@@ -48,6 +59,12 @@ def split(
 def load_train_test() -> tuple[pd.DataFrame, pd.DataFrame, pd.Series, pd.Series]:
     """Raccourci : chargement + nettoyage + découpage."""
     return split(clean(load_data()))
+
+
+def load_split(path: Path) -> tuple[pd.DataFrame, pd.Series]:
+    """Lit un jeu produit par l'étape `prepare` (data/processed/*.csv) : renvoie X, y."""
+    df = pd.read_csv(path)
+    return df[FEATURES], df[TARGET]
 
 
 class QuantileClipper(BaseEstimator, TransformerMixin):

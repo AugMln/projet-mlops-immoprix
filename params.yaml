@@ -1,0 +1,7 @@
+# Paramètres du pipeline DVC (dvc.yaml). Modifier une valeur puis lancer `dvc repro`
+# ne rejoue que les étapes qui en dépendent.
+base:
+  random_state: 42
+
+prepare:
+  test_size: 0.2

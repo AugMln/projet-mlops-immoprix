@@ -1,9 +1,15 @@
-.PHONY: install mlflow-server train export api ui test lint format drift mlflow-serve docker-build compose-up
+.PHONY: install data data-push mlflow-server train export api ui test lint format drift mlflow-serve docker-build compose-up
 
 MLFLOW_PORT ?= 5000
 
 install:
 	uv sync
+
+data:
+	uv run dvc repro
+
+data-push:
+	uv run dvc push
 
 mlflow-server:
 	uv run mlflow server --host 127.0.0.1 --port $(MLFLOW_PORT) --backend-store-uri sqlite:///mlflow.db

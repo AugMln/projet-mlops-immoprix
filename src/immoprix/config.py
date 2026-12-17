@@ -6,6 +6,14 @@ from pathlib import Path
 ROOT_DIR = Path(__file__).resolve().parents[2]
 MODELS_DIR = Path(os.getenv("IMMOPRIX_MODELS_DIR", ROOT_DIR / "models"))
 REPORTS_DIR = ROOT_DIR / "reports"
+DATA_DIR = ROOT_DIR / "data"
+PARAMS_PATH = ROOT_DIR / "params.yaml"
+
+# Données gérées par le pipeline DVC (dvc.yaml), non versionnées par git
+RAW_DATA_PATH = DATA_DIR / "raw" / "california_housing.csv"
+TRAIN_PATH = DATA_DIR / "processed" / "train.csv"
+TEST_PATH = DATA_DIR / "processed" / "test.csv"
+VALIDATION_REPORT_PATH = REPORTS_DIR / "data_validation.json"
 
 MODEL_PATH = MODELS_DIR / "model.joblib"
 METADATA_PATH = MODELS_DIR / "metadata.json"
@@ -22,8 +30,38 @@ FEATURES = [
 ]
 TARGET = "MedHouseVal"
 
-RANDOM_STATE = 42
-TEST_SIZE = 0.2
+# Valeur à laquelle la cible est plafonnée dans le jeu de données (500 K$)
+TARGET_CAP = 5.00001
+
+# Plages plausibles de chaque feature : (min, max). Plus larges que les valeurs observées
+# pour accepter des biens réalistes, assez strictes pour rejeter les saisies absurdes.
+# Utilisées par le schéma Pandera (données) et, plus tard, par la validation de l'API.
+FEATURE_BOUNDS: dict[str, tuple[float, float]] = {
+    "MedInc": (0.0, 20.0),  # 10 K$ : jusqu'à 200 K$ de revenu médian
+    "HouseAge": (0.0, 100.0),  # années
+    "AveRooms": (0.0, 200.0),
+    "AveBedrms": (0.0, 50.0),
+    "Population": (1.0, 50_000.0),
+    "AveOccup": (0.0, 1_500.0),
+    "Latitude": (32.0, 42.5),  # Californie
+    "Longitude": (-125.0, -114.0),  # Californie
+}
+
+
+def _load_params() -> dict:
+    """Lit params.yaml s'il est présent (absent de l'image Docker de l'API)."""
+    try:
+        import yaml
+
+        with open(PARAMS_PATH, encoding="utf-8") as f:
+            return yaml.safe_load(f) or {}
+    except (ImportError, FileNotFoundError):
+        return {}
+
+
+PARAMS = _load_params()
+RANDOM_STATE: int = PARAMS.get("base", {}).get("random_state", 42)
+TEST_SIZE: float = PARAMS.get("prepare", {}).get("test_size", 0.2)
 
 MLFLOW_TRACKING_URI = os.getenv("MLFLOW_TRACKING_URI", "http://127.0.0.1:5000")
 MLFLOW_EXPERIMENT = "immoprix-california-housing"
