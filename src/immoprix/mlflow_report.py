@@ -43,11 +43,15 @@ def export_runs() -> dict[str, pd.DataFrame]:
 
     client = MlflowClient()
     versions = client.search_model_versions(f"name='{REGISTERED_MODEL_NAME}'")
+    # search_model_versions ne renvoie pas les alias : on les lit sur le modèle enregistré
+    aliases: dict[str, list[str]] = {}
+    for alias, version in client.get_registered_model(REGISTERED_MODEL_NAME).aliases.items():
+        aliases.setdefault(str(version), []).append(alias)
     registry = pd.DataFrame(
         [
             {
                 "version": int(v.version),
-                "aliases": ",".join(v.aliases),
+                "aliases": ",".join(sorted(aliases.get(str(v.version), []))),
                 "run_id": v.run_id,
                 "description": v.description,
                 **v.tags,
