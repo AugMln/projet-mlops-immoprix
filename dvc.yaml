@@ -1,6 +1,7 @@
 # Pipeline de données (Mission 2). `dvc repro` ne rejoue que les étapes dont une
 # dépendance (code, données, paramètre de params.yaml) a changé.
-# Les étapes train et export seront ajoutées en 2.c / 2.e.
+# Les étapes train et tune journalisent dans MLflow : lancer d'abord `make mlflow-server`.
+# L'étape export sera ajoutée en 2.e.
 stages:
   get_data:
     cmd: python -m immoprix.pipeline get-data
@@ -31,3 +32,37 @@ stages:
     outs:
       - data/processed/train.csv
       - data/processed/test.csv
+
+  train:
+    cmd: python -m immoprix.train
+    deps:
+      - data/processed/train.csv
+      - data/processed/test.csv
+      - src/immoprix/train.py
+      - src/immoprix/models.py
+      - src/immoprix/features.py
+      - src/immoprix/tracking.py
+    params:
+      - features
+      - train
+    metrics:
+      - reports/baselines.json:
+          cache: false
+
+  tune:
+    cmd: python -m immoprix.tuning
+    deps:
+      - reports/baselines.json
+      - data/processed/train.csv
+      - data/processed/test.csv
+      - src/immoprix/tuning.py
+      - src/immoprix/models.py
+      - src/immoprix/features.py
+      - src/immoprix/tracking.py
+    params:
+      - features
+      - train
+      - tuning
+    metrics:
+      - reports/tuning.json:
+          cache: false

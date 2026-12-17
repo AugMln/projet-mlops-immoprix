@@ -9,3 +9,12 @@ prepare:
 features:
   n_geo_clusters: 10 # nombre de secteurs géographiques (KMeans)
   cluster_gamma: 1.0 # finesse de la similarité aux secteurs (RBF, en degrés^-2)
+
+train:
+  cv_folds: 5 # validation croisée des modèles de référence et des modèles optimisés
+
+tuning:
+  top_k: 2 # nombre de familles de modèles optimisées (les meilleures en référence)
+  n_trials: 50 # essais Optuna par famille
+  cv_folds: 3 # validation croisée à chaque essai (plus rapide)
+  timeout_s: 1500 # durée maximale d'optimisation par famille

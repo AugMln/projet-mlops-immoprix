@@ -1,4 +1,4 @@
-.PHONY: install data data-push mlflow-server train export api ui test lint format drift mlflow-serve docker-build compose-up
+.PHONY: install data data-push mlflow-server train tune export api ui test lint format drift mlflow-serve docker-build compose-up
 
 MLFLOW_PORT ?= 5000
 
@@ -12,10 +12,13 @@ data-push:
 	uv run dvc push
 
 mlflow-server:
-	uv run mlflow server --host 127.0.0.1 --port $(MLFLOW_PORT) --backend-store-uri sqlite:///mlflow.db
+	uv run mlflow server --host 127.0.0.1 --port $(MLFLOW_PORT) --backend-store-uri sqlite:///mlflow.db --workers 1
 
 train:
 	uv run python -m immoprix.train
+
+tune:
+	uv run python -m immoprix.tuning
 
 export:
 	uv run python -m immoprix.export_model

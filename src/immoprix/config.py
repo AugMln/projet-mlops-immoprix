@@ -14,6 +14,8 @@ RAW_DATA_PATH = DATA_DIR / "raw" / "california_housing.csv"
 TRAIN_PATH = DATA_DIR / "processed" / "train.csv"
 TEST_PATH = DATA_DIR / "processed" / "test.csv"
 VALIDATION_REPORT_PATH = REPORTS_DIR / "data_validation.json"
+BASELINES_REPORT_PATH = REPORTS_DIR / "baselines.json"
+TUNING_REPORT_PATH = REPORTS_DIR / "tuning.json"
 
 MODEL_PATH = MODELS_DIR / "model.joblib"
 METADATA_PATH = MODELS_DIR / "metadata.json"
@@ -64,6 +66,10 @@ RANDOM_STATE: int = PARAMS.get("base", {}).get("random_state", 42)
 TEST_SIZE: float = PARAMS.get("prepare", {}).get("test_size", 0.2)
 N_GEO_CLUSTERS: int = PARAMS.get("features", {}).get("n_geo_clusters", 10)
 CLUSTER_GAMMA: float = PARAMS.get("features", {}).get("cluster_gamma", 1.0)
+TRAIN_PARAMS: dict = {"cv_folds": 5} | PARAMS.get("train", {})
+TUNING_PARAMS: dict = {"top_k": 2, "n_trials": 50, "cv_folds": 3, "timeout_s": 1500} | PARAMS.get(
+    "tuning", {}
+)
 
 MLFLOW_TRACKING_URI = os.getenv("MLFLOW_TRACKING_URI", "http://127.0.0.1:5000")
 MLFLOW_EXPERIMENT = "immoprix-california-housing"

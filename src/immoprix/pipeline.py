@@ -22,6 +22,7 @@ from immoprix.config import (
     TRAIN_PATH,
     VALIDATION_REPORT_PATH,
 )
+from immoprix.console import utf8_console
 from immoprix.data import clean, fetch_raw, split
 from immoprix.schemas import validate_raw
 
@@ -66,6 +67,7 @@ def prepare() -> None:
 
 
 def main(argv: list[str] | None = None) -> int:
+    utf8_console()
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("stage", choices=["get-data", "validate", "prepare"])
     stage = parser.parse_args(argv).stage

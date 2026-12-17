@@ -1,0 +1,71 @@
+{
+  "best": {
+    "model_family": "lightgbm",
+    "feature_set": "engineered",
+    "run_id": "b98b83e668144991a1e4f36681994c8a",
+    "model_uri": "models:/m-79c695d682c747f4a4e3063d50001485",
+    "best_params": {
+      "n_estimators": 1000,
+      "learning_rate": 0.01362893345502911,
+      "num_leaves": 170,
+      "min_child_samples": 13,
+      "subsample": 0.9137032957256386,
+      "colsample_bytree": 0.4067490846460716,
+      "reg_lambda": 4.454572486494621
+    },
+    "cv_rmse": 0.37780398595606746,
+    "cv_rmse_std": 0.011647542256675757,
+    "cv_mae": 0.2431235886573068,
+    "cv_r2": 0.8486600786190663,
+    "test_rmse": 0.3794771548280262,
+    "test_mae": 0.2431821051567676,
+    "test_r2": 0.8555780604823249,
+    "baseline_cv_rmse": 0.40571230450298845
+  },
+  "candidates": [
+    {
+      "model_family": "lightgbm",
+      "feature_set": "engineered",
+      "run_id": "b98b83e668144991a1e4f36681994c8a",
+      "model_uri": "models:/m-79c695d682c747f4a4e3063d50001485",
+      "best_params": {
+        "n_estimators": 1000,
+        "learning_rate": 0.01362893345502911,
+        "num_leaves": 170,
+        "min_child_samples": 13,
+        "subsample": 0.9137032957256386,
+        "colsample_bytree": 0.4067490846460716,
+        "reg_lambda": 4.454572486494621
+      },
+      "cv_rmse": 0.37780398595606746,
+      "cv_rmse_std": 0.011647542256675757,
+      "cv_mae": 0.2431235886573068,
+      "cv_r2": 0.8486600786190663,
+      "test_rmse": 0.3794771548280262,
+      "test_mae": 0.2431821051567676,
+      "test_r2": 0.8555780604823249,
+      "baseline_cv_rmse": 0.40571230450298845
+    },
+    {
+      "model_family": "hist_gb",
+      "feature_set": "engineered",
+      "run_id": "dd0763d905b5404094bf85d86f096722",
+      "model_uri": "models:/m-b08ee0cf9de1498fbe30d84562633864",
+      "best_params": {
+        "learning_rate": 0.01757125578876843,
+        "max_iter": 800,
+        "max_leaf_nodes": 69,
+        "min_samples_leaf": 62,
+        "l2_regularization": 3.924668259048025e-05
+      },
+      "cv_rmse": 0.3998995368543944,
+      "cv_rmse_std": 0.010729508990960335,
+      "cv_mae": 0.26177865918774385,
+      "cv_r2": 0.8304900123439035,
+      "test_rmse": 0.39619613685296495,
+      "test_mae": 0.25827336110200794,
+      "test_r2": 0.842571856220349,
+      "baseline_cv_rmse": 0.409018007580974
+    }
+  ]
+}

@@ -23,6 +23,9 @@ train = [
     "jupyter>=1.1",
     "dvc>=3.67.1",
     "pandera>=0.37.0",
+    "xgboost>=3.4.1",
+    "lightgbm>=4.7.0",
+    "optuna>=5.1.0",
 ]
 monitoring = ["evidently>=0.7"]
 ui = ["streamlit>=1.40", "requests>=2.32"]

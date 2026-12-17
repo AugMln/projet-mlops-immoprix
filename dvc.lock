@@ -5,8 +5,8 @@ stages:
     deps:
     - path: src/immoprix/pipeline.py
       hash: md5
-      md5: 57a5059aa610e7b31f70eb60fb7eb71d
-      size: 2703
+      md5: 1485e1e9c97a928b3b5f1a072b4b23a1
+      size: 2764
     outs:
     - path: data/raw/california_housing.csv
       hash: md5
@@ -21,8 +21,8 @@ stages:
       size: 1915795
     - path: src/immoprix/config.py
       hash: md5
-      md5: 87b1654c62bd9271241499733944a4d1
-      size: 2471
+      md5: fcf09271b9c8c238f9536a1bb474da9e
+      size: 2756
     - path: src/immoprix/schemas.py
       hash: md5
       md5: a2618403b1a41348355d81991efdb327
@@ -60,3 +60,90 @@ stages:
       hash: md5
       md5: aa413918daa48386d5731aad3c4679f0
       size: 1455776
+  train:
+    cmd: python -m immoprix.train
+    deps:
+    - path: data/processed/test.csv
+      hash: md5
+      md5: e3e86a83257421b6597be7c9ecf6d16a
+      size: 363184
+    - path: data/processed/train.csv
+      hash: md5
+      md5: aa413918daa48386d5731aad3c4679f0
+      size: 1455776
+    - path: src/immoprix/features.py
+      hash: md5
+      md5: 07b42d11c624304becaf0435690f767b
+      size: 6122
+    - path: src/immoprix/models.py
+      hash: md5
+      md5: 66b9399cddac9046cd3af7cc757a292f
+      size: 4509
+    - path: src/immoprix/tracking.py
+      hash: md5
+      md5: 944c59ed7ccbe2623e6d59a1df0aa1f0
+      size: 4724
+    - path: src/immoprix/train.py
+      hash: md5
+      md5: ba4a0fe62e2e921632048f3a8bd86763
+      size: 2351
+    params:
+      params.yaml:
+        features:
+          n_geo_clusters: 10
+          cluster_gamma: 1.0
+        train:
+          cv_folds: 5
+    outs:
+    - path: reports/baselines.json
+      hash: md5
+      md5: 67a9d14b47b6d4f10d711fe04d265c55
+      size: 3909
+  tune:
+    cmd: python -m immoprix.tuning
+    deps:
+    - path: data/processed/test.csv
+      hash: md5
+      md5: e3e86a83257421b6597be7c9ecf6d16a
+      size: 363184
+    - path: data/processed/train.csv
+      hash: md5
+      md5: aa413918daa48386d5731aad3c4679f0
+      size: 1455776
+    - path: reports/baselines.json
+      hash: md5
+      md5: 67a9d14b47b6d4f10d711fe04d265c55
+      size: 3909
+    - path: src/immoprix/features.py
+      hash: md5
+      md5: 07b42d11c624304becaf0435690f767b
+      size: 6122
+    - path: src/immoprix/models.py
+      hash: md5
+      md5: 66b9399cddac9046cd3af7cc757a292f
+      size: 4509
+    - path: src/immoprix/tracking.py
+      hash: md5
+      md5: 944c59ed7ccbe2623e6d59a1df0aa1f0
+      size: 4724
+    - path: src/immoprix/tuning.py
+      hash: md5
+      md5: 32c8d4f78b98d835d7d49d48fa9e89b0
+      size: 5290
+    params:
+      params.yaml:
+        features:
+          n_geo_clusters: 10
+          cluster_gamma: 1.0
+        train:
+          cv_folds: 5
+        tuning:
+          top_k: 2
+          n_trials: 50
+          cv_folds: 3
+          timeout_s: 1500
+    outs:
+    - path: reports/tuning.json
+      hash: md5
+      md5: 726af71c0cce6d60d43452a2a8f2654d
+      size: 2397

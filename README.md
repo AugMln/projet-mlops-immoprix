@@ -24,7 +24,8 @@ uv sync
 | `make data`          | Rejoue le pipeline de données DVC (téléchargement, validation, split) |
 | `make data-push`     | Sauvegarde les données versionnées sur le remote DVC       |
 | `make mlflow-server` | Lance le serveur MLflow sur http://127.0.0.1:5000          |
-| `make train`         | Entraîne les modèles et les trace dans MLflow              |
+| `make train`         | Entraîne les modèles de référence et les trace dans MLflow |
+| `make tune`          | Optimise les 2 meilleures familles avec Optuna (MLflow)    |
 | `make export`        | Exporte le modèle `champion` vers `models/model.joblib`    |
 | `make api`           | Lance l'API FastAPI (http://127.0.0.1:8000/docs)           |
 | `make ui`            | Lance l'interface Streamlit                                |
@@ -83,6 +84,35 @@ Premier contrôle (validation croisée 5-fold sur le train ; comparaison complè
 |---|---|---|---|
 | Régression linéaire | 0,595 | 0,547 | 0,624 → 0,683 |
 | HistGradientBoosting | 0,428 | 0,408 | 0,806 → 0,824 |
+
+### Modèles et tracking MLflow
+
+Prérequis : serveur MLflow lancé (`make mlflow-server`, interface sur http://127.0.0.1:5000).
+`dvc repro` enchaîne ensuite les étapes `train` (`src/immoprix/train.py`) et `tune`
+(`src/immoprix/tuning.py`).
+
+- **Références** : 5 familles × 2 jeux de features (brutes / construites), regroupées sous un
+  run parent `baselines`. Chaque run contient les paramètres, les métriques (RMSE, MAE, R² en
+  validation croisée 5-fold et sur le test), les tags `model_family` / `feature_set` et les
+  figures « prédit vs réel » et résidus.
+- **Optuna** : les 2 meilleures familles sont optimisées (50 essais, CV 3-fold). Un run parent
+  `optuna-<famille>` contient un run enfant par essai, les graphiques d'optimisation, et le
+  meilleur modèle réentraîné, enregistré avec sa signature et un exemple d'entrée.
+- Classements : `reports/baselines.json` et `reports/tuning.json` (`dvc metrics show`).
+
+| Modèle | Features | RMSE CV | RMSE test | R² test |
+|---|---|---|---|---|
+| Régression linéaire | brutes | 0,595 | 0,609 | 0,628 |
+| Régression linéaire | construites | 0,545 | 0,560 | 0,686 |
+| Random Forest | construites | 0,410 | 0,412 | 0,830 |
+| XGBoost | construites | 0,411 | 0,409 | 0,833 |
+| HistGradientBoosting | construites | 0,409 | 0,410 | 0,832 |
+| LightGBM | construites | 0,406 | 0,409 | 0,832 |
+| HistGradientBoosting optimisé (Optuna) | construites | 0,400 | 0,396 | 0,843 |
+| **LightGBM optimisé (Optuna)** | construites | **0,378** | **0,380** | **0,856** |
+
+Toutes les familles progressent avec les features construites. Le meilleur modèle, LightGBM
+optimisé, se trompe en moyenne de 38 K$ (RMSE), contre 61 K$ pour la baseline linéaire.
 
 ## Structure
 
