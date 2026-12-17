@@ -1,4 +1,4 @@
-.PHONY: install data data-push mlflow-server train tune register export mlflow-report api ui test lint format drift mlflow-serve docker-build compose-up
+.PHONY: install data data-push mlflow-server train tune register export mlflow-report api ui test lint format drift mlflow-serve docker-build docker-run compose-up compose-down
 
 MLFLOW_PORT ?= 5000
 
@@ -55,5 +55,11 @@ mlflow-serve:
 docker-build:
 	docker build -t immoprix-api .
 
+docker-run:
+	docker run --rm -p 8000:8000 -e API_KEY -e ADMIN_API_KEY immoprix-api
+
 compose-up:
-	docker compose up --build
+	docker compose up --build -d
+
+compose-down:
+	docker compose down

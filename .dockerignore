@@ -1,0 +1,9 @@
+# Liste blanche : seuls les fichiers utiles à l'image de l'API sont envoyés à Docker
+*
+!pyproject.toml
+!uv.lock
+!README.md
+!src/
+!models/
+**/__pycache__
+**/*.py[cod]

@@ -32,6 +32,8 @@ uv sync
 | `make ui`            | Lance l'interface Streamlit                                |
 | `make test`          | Lance les tests unitaires                                  |
 | `make drift`         | Génère le rapport de drift Evidently dans `reports/`       |
+| `make docker-build`  | Construit l'image Docker de l'API                          |
+| `make compose-up`    | Lance API + Postgres en local (`make compose-down` pour arrêter) |
 
 ## Mission 1 — Analyse exploratoire
 
@@ -256,6 +258,48 @@ Invoke-RestMethod http://127.0.0.1:8000/explain -Method Post -Headers $headers `
 |---|---|
 | ![Documentation](reports/api/01_docs.png) Documentation interactive | ![Explication](reports/api/02_explain.png) `POST /explain` |
 | ![Validation](reports/api/03_validation.png) Erreur 422 en français | ![Journal](reports/api/04_admin_journal.png) Journal (`/admin/predictions`) |
+
+## Mission 4.b — Docker et déploiement
+
+### Image de l'API (`Dockerfile`)
+
+- **Multi-étapes** : uv construit l'environnement avec les seules dépendances de l'API
+  (`--no-default-groups` : ni MLflow, ni SHAP, ni DVC), puis l'image finale ne contient que
+  Python, cet environnement et le modèle (`models/`). Pas de code source ni de uv.
+- **Utilisateur non-root** (`app`), **healthcheck** sur `/health`, port lu dans **`$PORT`**
+  (imposé par Render), un seul processus uvicorn (limite de débit en mémoire, 512 Mo sur
+  l'offre gratuite : l'API en utilise environ 190).
+- `.dockerignore` en liste blanche : ni `.env`, ni données, ni `mlflow.db` dans l'image.
+
+```powershell
+make docker-build                        # ou : docker build -t immoprix-api .
+docker run --rm -p 8000:8000 -e API_KEY=ma-cle immoprix-api
+```
+
+### Production en local (`docker-compose.yml`)
+
+API + **Postgres** (le rôle de Neon en production). Les clés sont lues dans `.env`.
+
+```powershell
+make compose-up       # http://127.0.0.1:8000/docs ; journal dans Postgres (volume pgdata)
+make compose-down
+```
+
+### Déploiement sur Render (`render.yaml`)
+
+Le blueprint décrit un service web Docker (offre gratuite, Francfort), avec le healthcheck
+`/health`. Les secrets ne sont pas dans git : ils sont saisis dans Render.
+
+| Variable | Valeur |
+|---|---|
+| `API_KEY`, `ADMIN_API_KEY` | Clés générées par `uv run python -c "import secrets; print(secrets.token_urlsafe(32))"` |
+| `DATABASE_URL` | Chaîne de connexion **Neon** (`postgresql://…?sslmode=require`) |
+
+`autoDeploy` est désactivé : à partir de la Mission 5, la CI déclenche le déploiement (Deploy
+Hook) seulement si les tests passent. Sur l'offre gratuite, le service s'endort après 15 minutes
+sans requête : la première requête suivante prend environ une minute.
+
+URL publique : *(à compléter après le premier déploiement)*
 
 ## Structure
 

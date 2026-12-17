@@ -1,0 +1,25 @@
+# Blueprint Render (https://render.com/docs/blueprint-spec) : service web Docker de l'API.
+# Les secrets (sync: false) sont saisis dans le tableau de bord Render, jamais dans git.
+services:
+  - type: web
+    name: immoprix-api
+    runtime: docker
+    plan: free
+    region: frankfurt
+    dockerfilePath: ./Dockerfile
+    dockerContext: .
+    healthCheckPath: /health
+    # Pas de déploiement à chaque push : la CI (Mission 5) déclenchera le Deploy Hook
+    # seulement si les tests passent.
+    autoDeploy: false
+    envVars:
+      - key: API_KEY
+        sync: false
+      - key: ADMIN_API_KEY
+        sync: false
+      - key: DATABASE_URL # Neon : postgresql://…?sslmode=require
+        sync: false
+      - key: RATE_LIMIT
+        value: 60/minute
+      - key: LOG_LEVEL
+        value: INFO

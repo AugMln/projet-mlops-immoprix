@@ -1,0 +1,39 @@
+# Reproduit la production en local : API + Postgres (à la place de Neon).
+#   docker compose up --build       → API sur http://127.0.0.1:8000/docs
+# Les clés sont lues dans .env (voir .env.example). Le service Streamlit sera ajouté en 4.c.
+
+services:
+  postgres:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_USER: immoprix
+      POSTGRES_PASSWORD: immoprix
+      POSTGRES_DB: immoprix
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U immoprix -d immoprix"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  api:
+    build: .
+    image: immoprix-api
+    ports:
+      - "8000:8000"
+    environment:
+      # Valeurs lues dans le shell ou dans .env (interpolation de compose)
+      API_KEY: ${API_KEY:-}
+      ADMIN_API_KEY: ${ADMIN_API_KEY:-}
+      RATE_LIMIT: ${RATE_LIMIT:-60/minute}
+      LOG_LEVEL: ${LOG_LEVEL:-INFO}
+      # Le journal va toujours dans le Postgres du compose (jamais dans Neon depuis le local)
+      DATABASE_URL: postgresql://immoprix:immoprix@postgres:5432/immoprix
+    depends_on:
+      postgres:
+        condition: service_healthy
+    restart: unless-stopped
+
+volumes:
+  pgdata:
