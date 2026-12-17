@@ -1,8 +1,8 @@
 {
   "model_name": "california-housing",
-  "model_version": 1,
+  "model_version": 2,
   "alias": "champion",
-  "run_id": "aa1d697c0f9940a6a5848f5d52a9a386",
+  "run_id": "1788465a94ad4c6ebcfd01f253258a15",
   "model_family": "lightgbm",
   "feature_set": "engineered",
   "features": [
@@ -52,27 +52,36 @@
   "target_unit": "100 K$",
   "interval": {
     "confidence": 0.9,
-    "quantile": 0.2806362775673217,
+    "quantile": 0.28410973672115614,
     "scale_power": 1.0,
     "min_scale": 0.3
   },
   "metrics": {
-    "test_interval_coverage": 0.9011,
-    "test_interval_coverage_worst_band": 0.8933,
-    "test_interval_mean_width": 1.0815,
-    "test_mae": 0.2432,
-    "test_r2": 0.8556,
-    "test_rmse": 0.3795
+    "test_interval_coverage": 0.9039,
+    "test_interval_coverage_worst_band": 0.8807,
+    "test_interval_mean_width": 1.0874,
+    "test_mae": 0.2416,
+    "test_r2": 0.8601,
+    "test_rmse": 0.3685
   },
-  "data": {
-    "data_md5_test": "e3e86a83257421b6597be7c9ecf6d16a",
-    "data_md5_train": "aa413918daa48386d5731aad3c4679f0"
-  },
+  "data": {},
   "packages": {
     "scikit-learn": "1.9.1",
     "lightgbm": "4.7.0",
     "numpy": "2.5.5",
     "pandas": "2.3.3"
   },
-  "exported_at": "2026-12-17T11:56:33+00:00"
+  "exported_at": "2026-12-17T20:52:44+00:00",
+  "retrain": {
+    "id": "20261217-2047-7e79",
+    "replaces_version": 1,
+    "holdout": {
+      "rmse": 0.4693444159631338,
+      "mae": 0.2960846529345219,
+      "interval_coverage": 0.9033333333333333
+    },
+    "gain": 0.0208,
+    "confidence": 0.962,
+    "train_rows": 16440
+  }
 }
