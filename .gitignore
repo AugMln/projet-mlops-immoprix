@@ -17,3 +17,9 @@ data/
 # Divers
 .env
 .DS_Store
+
+# Fichiers de travail de l'assistant (non versionnés)
+PLAN.md
+CLAUDE.md
+CLAUDE.local.md
+.claude/
