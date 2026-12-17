@@ -73,6 +73,17 @@ TRAIN_PARAMS: dict = {"cv_folds": 5} | PARAMS.get("train", {})
 TUNING_PARAMS: dict = {"top_k": 2, "n_trials": 50, "cv_folds": 3, "timeout_s": 1500} | PARAMS.get(
     "tuning", {}
 )
+MONITORING_PARAMS: dict = {
+    "window_days": 7,
+    "min_rows": 1000,
+    "min_labeled_rows": 1000,
+    "feature_drift_threshold": 0.1,
+    "alert_drift_share": 0.1,
+    "alert_rmse_increase": 0.1,
+    "alert_min_coverage": 0.85,
+} | PARAMS.get("monitoring", {})
+# Analyses de drift (reports/drift/<nom>/) ; modifiable pour l'interface et les tests
+DRIFT_DIR = Path(os.getenv("IMMOPRIX_DRIFT_DIR") or REPORTS_DIR / "drift")
 
 MLFLOW_TRACKING_URI = os.getenv("MLFLOW_TRACKING_URI", "http://127.0.0.1:5000")
 MLFLOW_EXPERIMENT = "immoprix-california-housing"

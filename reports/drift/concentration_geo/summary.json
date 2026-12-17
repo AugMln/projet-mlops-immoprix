@@ -1,0 +1,58 @@
+{
+  "created_at": "2026-12-17T15:39:13+00:00",
+  "rows": 1000,
+  "labeled_rows": 1000,
+  "model_versions": [
+    1
+  ],
+  "params": {
+    "window_days": 7,
+    "min_rows": 1000,
+    "min_labeled_rows": 1000,
+    "feature_drift_threshold": 0.1,
+    "alert_drift_share": 0.1,
+    "alert_rmse_increase": 0.1,
+    "alert_min_coverage": 0.85
+  },
+  "status": "alerte",
+  "drift_detected": true,
+  "data_drift": {
+    "method": "Wasserstein (normée)",
+    "feature_threshold": 0.1,
+    "scores": {
+      "MedInc": 0.4548,
+      "HouseAge": 0.3325,
+      "AveRooms": 0.0797,
+      "AveBedrms": 0.1438,
+      "Population": 0.068,
+      "AveOccup": 0.2419,
+      "Latitude": 1.0881,
+      "Longitude": 1.3338
+    },
+    "drifted_features": [
+      "Longitude",
+      "Latitude",
+      "MedInc",
+      "HouseAge",
+      "AveOccup",
+      "AveBedrms"
+    ],
+    "drift_share": 0.75,
+    "alert": true
+  },
+  "performance": {
+    "rmse": 0.4146,
+    "mae": 0.2949,
+    "mean_error": -0.03,
+    "interval_coverage": 0.926,
+    "reference": {
+      "rmse": 0.3795,
+      "mae": 0.2432,
+      "mean_error": -0.0094,
+      "interval_coverage": 0.9011
+    },
+    "rmse_increase": 0.0927,
+    "alert": false
+  },
+  "message": "Alerte : drift des données (Longitude, Latitude, MedInc, HouseAge, AveOccup, AveBedrms)."
+}

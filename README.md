@@ -40,7 +40,7 @@ uv run pre-commit install   # vérifications ruff et fichiers à chaque commit
 | `make pre-commit`    | Lance les hooks pre-commit sur tout le dépôt               |
 | `make smoke`         | Test de fumée de l'API lancée en local (`SMOKE_URL` pour une autre URL) |
 | `make simulate`      | Trafic simulé vers l'API (`SCENARIO=neutre`, `hausse_revenus`, …, `tous`) |
-| `make drift`         | Génère le rapport de drift Evidently dans `reports/`       |
+| `make drift`         | Drift et performance des 7 derniers jours (`reports/drift/`) ; `make drift-scenarios` pour le trafic simulé |
 | `make mlflow-serve`  | Sert le champion avec MLflow (http://127.0.0.1:5001/invocations) |
 | `make compare-serving` | Compare le serving MLflow et l'API FastAPI (`reports/serving/`) |
 | `make docker-build`  | Construit l'image Docker de l'API                          |
@@ -513,6 +513,51 @@ les deux indicateurs suivis : drift des données et performance.
 
 **Limite assumée :** en réalité, les prix de vente arrivent des semaines après l'estimation.
 Ici, on les envoie juste après.
+
+### Drift et performance (`src/immoprix/monitoring/drift.py`)
+
+`make drift` analyse les 7 derniers jours du journal (lu par `/admin/monitoring`) ;
+`make drift-scenarios` produit une analyse par scénario simulé. Référence : le **jeu de
+test** avec les prédictions du modèle servi. Il vient du même découpage aléatoire que le
+train, donc même distribution, et il donne un RMSE de référence honnête (0,380) ; sur le
+train, le RMSE serait trop optimiste.
+
+Deux indicateurs, parce qu'un drift de concept ne se voit pas dans les entrées :
+
+| Indicateur | Mesure (Evidently) | Alerte (`params.yaml`, section `monitoring`) |
+|---|---|---|
+| **Drift des données** | distance de Wasserstein normée de chaque feature | dès qu'une feature dépasse 0,1 |
+| **Performance** | RMSE, erreur moyenne, couverture de la fourchette, sur les biens dont le vrai prix est connu | RMSE > référence + 10 %, ou couverture < 85 % |
+
+Résultats sur les 5 scénarios simulés (1 000 estimations chacun, stack Docker) :
+
+| Scénario | Features en drift | RMSE (réf. 0,380) | Fourchette | Décision |
+|---|---|---|---|---|
+| `neutre` | aucune (max 0,046) | 0,397 (+5 %) | 90 % | ✅ pas d'alerte |
+| `hausse_revenus` | MedInc (0,74) | 0,462 (+22 %) | 89 % | ⚠️ données + performance |
+| `vieillissement` | HouseAge (1,21) | 0,410 (+8 %) | 88 % | ⚠️ données |
+| `concentration_geo` | 6 sur 8 (Longitude 1,33, Latitude 1,09…) | 0,415 (+9 %) | 93 % | ⚠️ données |
+| `marche_en_hausse` | aucune | **0,677 (+79 %)** | **65 %** | ⚠️ performance seule |
+
+**Taille minimale : 1 000 estimations** (`min_rows`), mesurée et non choisie au hasard. Sur
+le scénario neutre, le simple bruit d'échantillonnage déclenche une alerte 10 fois sur 10 à
+200 estimations, 4 fois sur 20 à 500, et 0 fois sur 20 à 700, mais sans marge. À 1 000, il
+n'y a plus de fausse alerte, et la marge est confortable : distance max 0,077 pour un seuil
+de 0,1, RMSE +4,7 % pour un seuil de +10 %. En dessous de cette taille, l'analyse conclut
+« insuffisant ».
+
+Sorties dans `reports/drift/<nom>/` : `summary.json` (indicateurs, décision, versionné) et
+deux rapports Evidently autonomes, `donnees.html` et `performance.html`. Ils pèsent environ
+4 Mo chacun, donc ils ne sont pas versionnés : on les régénère avec `make drift`. Le seuil
+d'alerte est transmis à Evidently, pour que ses rapports affichent la même règle que nos
+indicateurs. La page Admin **Drift** de Streamlit affiche la décision, les indicateurs, la
+distance de chaque feature et les deux rapports. Dans Docker, `reports/drift` est monté en
+lecture seule dans le conteneur de l'interface.
+
+| | |
+|---|---|
+| ![Drift de concept](reports/monitoring/01_drift_marche_en_hausse.png) Marché en hausse : performance seule | ![Concentration](reports/monitoring/02_drift_concentration_geo.png) Concentration géographique |
+| ![Neutre](reports/monitoring/03_drift_neutre.png) Neutre : pas d'alerte | ![Evidently données](reports/monitoring/04_evidently_donnees_concentration_geo.png) Rapport Evidently (données) |
 
 ## Structure
 

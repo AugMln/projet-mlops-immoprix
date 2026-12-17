@@ -1,0 +1,56 @@
+{
+  "created_at": "2026-12-17T15:39:22+00:00",
+  "rows": 5000,
+  "labeled_rows": 5000,
+  "model_versions": [
+    1
+  ],
+  "params": {
+    "window_days": 7,
+    "min_rows": 1000,
+    "min_labeled_rows": 1000,
+    "feature_drift_threshold": 0.1,
+    "alert_drift_share": 0.1,
+    "alert_rmse_increase": 0.1,
+    "alert_min_coverage": 0.85
+  },
+  "status": "alerte",
+  "drift_detected": true,
+  "data_drift": {
+    "method": "Wasserstein (normée)",
+    "feature_threshold": 0.1,
+    "scores": {
+      "MedInc": 0.2531,
+      "HouseAge": 0.31,
+      "AveRooms": 0.0388,
+      "AveBedrms": 0.0487,
+      "Population": 0.0348,
+      "AveOccup": 0.0586,
+      "Latitude": 0.1955,
+      "Longitude": 0.2411
+    },
+    "drifted_features": [
+      "HouseAge",
+      "MedInc",
+      "Longitude",
+      "Latitude"
+    ],
+    "drift_share": 0.5,
+    "alert": true
+  },
+  "performance": {
+    "rmse": 0.4838,
+    "mae": 0.3303,
+    "mean_error": -0.0797,
+    "interval_coverage": 0.8494,
+    "reference": {
+      "rmse": 0.3795,
+      "mae": 0.2432,
+      "mean_error": -0.0094,
+      "interval_coverage": 0.9011
+    },
+    "rmse_increase": 0.2749,
+    "alert": true
+  },
+  "message": "Alerte : drift des données (HouseAge, MedInc, Longitude, Latitude) et performance dégradée (RMSE 0.484, +27% ; fourchette 85%)."
+}

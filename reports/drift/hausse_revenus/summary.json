@@ -1,0 +1,53 @@
+{
+  "created_at": "2026-12-17T15:39:11+00:00",
+  "rows": 1000,
+  "labeled_rows": 1000,
+  "model_versions": [
+    1
+  ],
+  "params": {
+    "window_days": 7,
+    "min_rows": 1000,
+    "min_labeled_rows": 1000,
+    "feature_drift_threshold": 0.1,
+    "alert_drift_share": 0.1,
+    "alert_rmse_increase": 0.1,
+    "alert_min_coverage": 0.85
+  },
+  "status": "alerte",
+  "drift_detected": true,
+  "data_drift": {
+    "method": "Wasserstein (normée)",
+    "feature_threshold": 0.1,
+    "scores": {
+      "MedInc": 0.7356,
+      "HouseAge": 0.0156,
+      "AveRooms": 0.0346,
+      "AveBedrms": 0.0371,
+      "Population": 0.0439,
+      "AveOccup": 0.0432,
+      "Latitude": 0.0458,
+      "Longitude": 0.038
+    },
+    "drifted_features": [
+      "MedInc"
+    ],
+    "drift_share": 0.125,
+    "alert": true
+  },
+  "performance": {
+    "rmse": 0.4619,
+    "mae": 0.3112,
+    "mean_error": -0.0475,
+    "interval_coverage": 0.89,
+    "reference": {
+      "rmse": 0.3795,
+      "mae": 0.2432,
+      "mean_error": -0.0094,
+      "interval_coverage": 0.9011
+    },
+    "rmse_increase": 0.2172,
+    "alert": true
+  },
+  "message": "Alerte : drift des données (MedInc) et performance dégradée (RMSE 0.462, +22% ; fourchette 89%)."
+}

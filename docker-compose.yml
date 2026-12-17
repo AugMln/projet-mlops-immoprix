@@ -55,6 +55,9 @@ services:
       # Serveur MLflow de l'hôte s'il écoute sur toutes les interfaces ; sinon, la page
       # « Modèles » affiche l'export CSV embarqué (reports/mlflow)
       MLFLOW_TRACKING_URI: http://host.docker.internal:5000
+    volumes:
+      # Analyses de drift produites sur l'hôte (make drift), lues par la page Admin « Drift »
+      - ./reports/drift:/app/reports/drift:ro
     depends_on:
       api:
         condition: service_healthy

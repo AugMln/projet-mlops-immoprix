@@ -30,3 +30,6 @@ CLAUDE.local.md
 .coverage
 coverage.xml
 htmlcov/
+
+# Rapports Evidently (HTML autonomes de ~4 Mo) : seuls les summary.json sont versionnés
+reports/drift/**/*.html

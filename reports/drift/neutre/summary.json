@@ -1,0 +1,51 @@
+{
+  "created_at": "2026-12-17T15:39:04+00:00",
+  "rows": 1000,
+  "labeled_rows": 1000,
+  "model_versions": [
+    1
+  ],
+  "params": {
+    "window_days": 7,
+    "min_rows": 1000,
+    "min_labeled_rows": 1000,
+    "feature_drift_threshold": 0.1,
+    "alert_drift_share": 0.1,
+    "alert_rmse_increase": 0.1,
+    "alert_min_coverage": 0.85
+  },
+  "status": "ok",
+  "drift_detected": false,
+  "data_drift": {
+    "method": "Wasserstein (normée)",
+    "feature_threshold": 0.1,
+    "scores": {
+      "MedInc": 0.041,
+      "HouseAge": 0.0156,
+      "AveRooms": 0.0346,
+      "AveBedrms": 0.0371,
+      "Population": 0.0439,
+      "AveOccup": 0.0432,
+      "Latitude": 0.0458,
+      "Longitude": 0.038
+    },
+    "drifted_features": [],
+    "drift_share": 0.0,
+    "alert": false
+  },
+  "performance": {
+    "rmse": 0.3974,
+    "mae": 0.2468,
+    "mean_error": -0.0069,
+    "interval_coverage": 0.903,
+    "reference": {
+      "rmse": 0.3795,
+      "mae": 0.2432,
+      "mean_error": -0.0094,
+      "interval_coverage": 0.9011
+    },
+    "rmse_increase": 0.0471,
+    "alert": false
+  },
+  "message": "Pas de drift des données, performance stable (RMSE 0.397, +5%)."
+}

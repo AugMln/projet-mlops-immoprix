@@ -22,3 +22,15 @@ tuning:
   n_trials: 50 # essais Optuna par famille
   cv_folds: 3 # validation croisée à chaque essai (plus rapide)
   timeout_s: 1500 # durée maximale d'optimisation par famille
+
+monitoring: # suivi en production (src/immoprix/monitoring/drift.py)
+  window_days: 7 # fenêtre analysée en production
+  # Taille minimale mesurée sur le scénario neutre (jeu de test, sans drift) : 10/10 fausses
+  # alertes à 200 estimations, 4/20 à 500, 0/20 à 700 (sans marge), 0/10 à 1 000 (distance max
+  # 0,077 pour un seuil de 0,1 ; RMSE +4,7 % pour un seuil de +10 %)
+  min_rows: 1000 # en dessous : pas de conclusion (trop peu d'estimations)
+  min_labeled_rows: 1000 # vrais prix connus nécessaires pour juger la performance
+  feature_drift_threshold: 0.1 # distance de Wasserstein normée au-delà de laquelle une feature dérive
+  alert_drift_share: 0.1 # part de features en drift qui déclenche l'alerte (0,1 : dès 1 sur 8)
+  alert_rmse_increase: 0.1 # alerte si le RMSE dépasse celui du jeu de test de plus de 10 %
+  alert_min_coverage: 0.85 # alerte si moins de 85 % des vrais prix tombent dans la fourchette à 90 %
