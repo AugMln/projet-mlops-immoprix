@@ -26,6 +26,7 @@ uv sync
 | `make mlflow-server` | Lance le serveur MLflow sur http://127.0.0.1:5000          |
 | `make train`         | Entraîne les modèles de référence et les trace dans MLflow |
 | `make tune`          | Optimise les 2 meilleures familles avec Optuna (MLflow)    |
+| `make register`      | Enregistre le meilleur modèle au Registry (alias `champion`) |
 | `make export`        | Exporte le modèle `champion` vers `models/model.joblib`    |
 | `make api`           | Lance l'API FastAPI (http://127.0.0.1:8000/docs)           |
 | `make ui`            | Lance l'interface Streamlit                                |
@@ -135,6 +136,34 @@ Une fourchette de largeur fixe atteint 90 % en moyenne, mais elle est trop large
 biens bon marché (99 %) et trop étroite pour les biens chers (79 %). La fourchette relative
 est fiable dans toutes les tranches de prix. Exemple : pour une estimation de 200 K$, la
 fourchette va de 144 K$ à 256 K$.
+
+### Model Registry et export (`registry.py`, `export_model.py`)
+
+- Le meilleur modèle optimisé est enregistré sous **`california-housing`**. La version porte
+  des tags (famille, jeu de features, métriques de test, empreintes md5 des données DVC) et un
+  alias : **`champion`** si elle bat le champion actuel sur le RMSE de test (même jeu de test
+  pour tous), sinon **`challenger`**. Décision dans `reports/registry.json`.
+- `export_model.py` exporte le `champion` dans `models/model.joblib` (6,6 Mo, versionné par git
+  et embarqué dans l'image Docker) et `models/metadata.json` (version, métriques, paramètres de
+  la fourchette, versions des bibliothèques). L'API n'a donc besoin ni de serveur MLflow ni
+  des dépendances d'entraînement (vérifié par un test).
+- Pipeline complet : `dvc repro` (get_data → validate → prepare → train → tune → register → export).
+
+Champion actuel : **LightGBM optimisé, version 1** (RMSE test 0,380, R² 0,856, fourchette à
+90 % couvrant 90,1 % des prix du test).
+
+### Preuves MLflow (`reports/mlflow/`)
+
+Le serveur MLflow est local. Pour consulter les expériences sans lui :
+`python -m immoprix.mlflow_report` exporte les runs (`runs.csv`), les 100 essais Optuna
+(`optuna_trials.csv`) et le Registry (`registry.csv`). Captures de l'interface :
+
+| | |
+|---|---|
+| ![Runs](reports/mlflow/01_runs.png) Runs classés par RMSE | ![Graphiques](reports/mlflow/02_graphiques.png) Comparaison des métriques |
+| ![Run champion](reports/mlflow/03_run_champion.png) Run du champion | ![Fourchettes](reports/mlflow/04_fourchettes.png) Fourchettes à 90 % |
+| ![Optuna](reports/mlflow/05_optuna.png) Historique Optuna | ![Registry](reports/mlflow/06_registry.png) Model Registry |
+| ![Version](reports/mlflow/07_version_champion.png) Version `champion` et ses tags | |
 
 ## Structure
 

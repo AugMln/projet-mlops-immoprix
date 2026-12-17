@@ -16,6 +16,7 @@ TEST_PATH = DATA_DIR / "processed" / "test.csv"
 VALIDATION_REPORT_PATH = REPORTS_DIR / "data_validation.json"
 BASELINES_REPORT_PATH = REPORTS_DIR / "baselines.json"
 TUNING_REPORT_PATH = REPORTS_DIR / "tuning.json"
+REGISTRY_REPORT_PATH = REPORTS_DIR / "registry.json"
 
 MODEL_PATH = MODELS_DIR / "model.joblib"
 METADATA_PATH = MODELS_DIR / "metadata.json"

@@ -21,8 +21,8 @@ stages:
       size: 1915795
     - path: src/immoprix/config.py
       hash: md5
-      md5: b32b9cc968128063ec2c0c78688946df
-      size: 2908
+      md5: 3030fcb5ed818356fc313b2f0f714b74
+      size: 2961
     - path: src/immoprix/schemas.py
       hash: md5
       md5: a2618403b1a41348355d81991efdb327
@@ -45,8 +45,8 @@ stages:
       size: 80
     - path: src/immoprix/data.py
       hash: md5
-      md5: d410c82ae5166e27d580788d1b8f164d
-      size: 4281
+      md5: 1494530788bee7c4f6e0b5836ab2dafc
+      size: 4446
     params:
       params.yaml:
         base.random_state: 42
@@ -154,3 +154,39 @@ stages:
       hash: md5
       md5: 4f9ddcb4df35da9f51fe425b0fb40908
       size: 3050
+  register:
+    cmd: python -m immoprix.registry
+    deps:
+    - path: reports/tuning.json
+      hash: md5
+      md5: 4f9ddcb4df35da9f51fe425b0fb40908
+      size: 3050
+    - path: src/immoprix/registry.py
+      hash: md5
+      md5: 454e28bfb5bd70e3b5f2ea4ed12740f4
+      size: 4801
+    outs:
+    - path: reports/registry.json
+      hash: md5
+      md5: 6faaece48f66d5d144bd7832a33fc166
+      size: 212
+  export:
+    cmd: python -m immoprix.export_model
+    deps:
+    - path: reports/registry.json
+      hash: md5
+      md5: 6faaece48f66d5d144bd7832a33fc166
+      size: 212
+    - path: src/immoprix/export_model.py
+      hash: md5
+      md5: a0f55b6dae564f1f141989f018d20207
+      size: 2751
+    outs:
+    - path: models/metadata.json
+      hash: md5
+      md5: ef6c5a79217711f6c3aaacb13e2e1d74
+      size: 1504
+    - path: models/model.joblib
+      hash: md5
+      md5: 27d877b4b1ada852a7cc2d3a9357351d
+      size: 6577284

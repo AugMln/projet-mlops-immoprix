@@ -1,4 +1,4 @@
-.PHONY: install data data-push mlflow-server train tune export api ui test lint format drift mlflow-serve docker-build compose-up
+.PHONY: install data data-push mlflow-server train tune register export mlflow-report api ui test lint format drift mlflow-serve docker-build compose-up
 
 MLFLOW_PORT ?= 5000
 
@@ -20,8 +20,14 @@ train:
 tune:
 	uv run python -m immoprix.tuning
 
+register:
+	uv run python -m immoprix.registry
+
 export:
 	uv run python -m immoprix.export_model
+
+mlflow-report:
+	uv run python -m immoprix.mlflow_report
 
 api:
 	uv run fastapi dev src/immoprix/api/main.py

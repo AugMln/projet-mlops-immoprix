@@ -1,0 +1,9 @@
+{
+  "model_name": "california-housing",
+  "version": 1,
+  "alias": "champion",
+  "reason": "premier champion",
+  "newly_registered": true,
+  "model_family": "lightgbm",
+  "test_rmse": 0.3794771548280262
+}

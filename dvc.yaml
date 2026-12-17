@@ -1,7 +1,6 @@
 # Pipeline de données (Mission 2). `dvc repro` ne rejoue que les étapes dont une
 # dépendance (code, données, paramètre de params.yaml) a changé.
 # Les étapes train et tune journalisent dans MLflow : lancer d'abord `make mlflow-server`.
-# L'étape export sera ajoutée en 2.e.
 stages:
   get_data:
     cmd: python -m immoprix.pipeline get-data
@@ -67,4 +66,24 @@ stages:
       - tuning
     metrics:
       - reports/tuning.json:
+          cache: false
+
+  register:
+    cmd: python -m immoprix.registry
+    deps:
+      - reports/tuning.json
+      - src/immoprix/registry.py
+    metrics:
+      - reports/registry.json:
+          cache: false
+
+  export:
+    cmd: python -m immoprix.export_model
+    deps:
+      - reports/registry.json
+      - src/immoprix/export_model.py
+    outs: # versionnés par git (embarqués dans l'image Docker de l'API), pas par DVC
+      - models/model.joblib:
+          cache: false
+      - models/metadata.json:
           cache: false

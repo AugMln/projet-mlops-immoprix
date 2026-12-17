@@ -1,0 +1,78 @@
+{
+  "model_name": "california-housing",
+  "model_version": 1,
+  "alias": "champion",
+  "run_id": "aa1d697c0f9940a6a5848f5d52a9a386",
+  "model_family": "lightgbm",
+  "feature_set": "engineered",
+  "features": [
+    "MedInc",
+    "HouseAge",
+    "AveRooms",
+    "AveBedrms",
+    "Population",
+    "AveOccup",
+    "Latitude",
+    "Longitude"
+  ],
+  "feature_bounds": {
+    "MedInc": [
+      0.0,
+      20.0
+    ],
+    "HouseAge": [
+      0.0,
+      100.0
+    ],
+    "AveRooms": [
+      0.0,
+      200.0
+    ],
+    "AveBedrms": [
+      0.0,
+      50.0
+    ],
+    "Population": [
+      1.0,
+      50000.0
+    ],
+    "AveOccup": [
+      0.0,
+      1500.0
+    ],
+    "Latitude": [
+      32.0,
+      42.5
+    ],
+    "Longitude": [
+      -125.0,
+      -114.0
+    ]
+  },
+  "target_unit": "100 K$",
+  "interval": {
+    "confidence": 0.9,
+    "quantile": 0.2806362775673217,
+    "scale_power": 1.0,
+    "min_scale": 0.3
+  },
+  "metrics": {
+    "test_interval_coverage": 0.9011,
+    "test_interval_coverage_worst_band": 0.8933,
+    "test_interval_mean_width": 1.0815,
+    "test_mae": 0.2432,
+    "test_r2": 0.8556,
+    "test_rmse": 0.3795
+  },
+  "data": {
+    "data_md5_test": "e3e86a83257421b6597be7c9ecf6d16a",
+    "data_md5_train": "aa413918daa48386d5731aad3c4679f0"
+  },
+  "packages": {
+    "scikit-learn": "1.9.1",
+    "lightgbm": "4.7.0",
+    "numpy": "2.5.5",
+    "pandas": "2.3.3"
+  },
+  "exported_at": "2026-12-17T11:56:33+00:00"
+}

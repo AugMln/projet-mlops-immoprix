@@ -1,0 +1,2 @@
+version,aliases,run_id,description,model_family,feature_set,test_rmse,test_mae,test_r2,cv_rmse,test_interval_coverage,test_interval_mean_width,conformal_quantile,data_md5_test,data_md5_train
+1,,aa1d697c0f9940a6a5848f5d52a9a386,lightgbm optimisé par Optuna (engineered) — RMSE test 0.3795,lightgbm,engineered,0.3795,0.2432,0.8556,0.3778,0.9011,1.0815,0.2806,e3e86a83257421b6597be7c9ecf6d16a,aa413918daa48386d5731aad3c4679f0

@@ -2,38 +2,20 @@ import json
 
 import mlflow
 import numpy as np
-import pandas as pd
 import pytest
 
 from immoprix import train, tuning
 from immoprix.config import FEATURES, MLFLOW_EXPERIMENT
 from immoprix.models import MODEL_FAMILIES
-from immoprix.tracking import regression_metrics, setup_mlflow
+from immoprix.tracking import regression_metrics
 
-
-def _synthetic(n: int, seed: int) -> tuple[pd.DataFrame, pd.Series]:
-    rng = np.random.default_rng(seed)
-    rooms = rng.uniform(3, 8, n)
-    X = pd.DataFrame(
-        {
-            "MedInc": rng.uniform(1, 10, n),
-            "HouseAge": rng.uniform(1, 52, n),
-            "AveRooms": rooms,
-            "AveBedrms": rooms * rng.uniform(0.15, 0.3, n),
-            "Population": rng.uniform(100, 5000, n),
-            "AveOccup": rng.uniform(1.5, 5, n),
-            "Latitude": rng.uniform(32.5, 42, n),
-            "Longitude": rng.uniform(-124, -114.5, n),
-        }
-    )
-    y = 0.4 * X["MedInc"] + rng.normal(0, 0.2, n)
-    return X, y.clip(0.15, 5.0)
+from .conftest import synthetic_housing
 
 
 @pytest.fixture
 def data(monkeypatch):
     """Remplace les fichiers DVC par des données synthétiques (la CI n'en a pas)."""
-    splits = {"train": _synthetic(300, 0), "test": _synthetic(100, 1)}
+    splits = {"train": synthetic_housing(300, 0), "test": synthetic_housing(100, 1)}
 
     def fake_load_split(path):
         return splits["test" if "test" in str(path) else "train"]
@@ -41,17 +23,6 @@ def data(monkeypatch):
     monkeypatch.setattr(train, "load_split", fake_load_split)
     monkeypatch.setattr(tuning, "load_split", fake_load_split)
     return splits
-
-
-@pytest.fixture
-def mlflow_tmp(tmp_path):
-    """MLflow isolé : base SQLite et artefacts dans un dossier temporaire."""
-    uri = f"sqlite:///{(tmp_path / 'mlflow.db').as_posix()}"
-    mlflow.set_tracking_uri(uri)
-    mlflow.create_experiment(MLFLOW_EXPERIMENT, artifact_location=(tmp_path / "art").as_uri())
-    setup_mlflow(uri)
-    yield uri
-    mlflow.set_tracking_uri(None)
 
 
 @pytest.mark.parametrize("family", list(MODEL_FAMILIES))

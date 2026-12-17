@@ -29,7 +29,6 @@ from immoprix.config import (
     TEST_SIZE,
 )
 from immoprix.features import feature_engineering_steps
-from immoprix.schemas import validate_raw
 
 CLIPPED_FEATURES = ["AveRooms", "AveBedrms", "AveOccup", "Population"]
 
@@ -45,6 +44,10 @@ def load_data(path: Path | None = None) -> pd.DataFrame:
 
     Lève `pandera.errors.SchemaErrors` si les données ne respectent pas le schéma.
     """
+    # Import local : le modèle sérialisé référence ce module, et l'API doit pouvoir le
+    # charger sans pandera (dépendance d'entraînement seulement).
+    from immoprix.schemas import validate_raw
+
     df = pd.read_csv(path) if path is not None else fetch_raw()
     return validate_raw(df)
 

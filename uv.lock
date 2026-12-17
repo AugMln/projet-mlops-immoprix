@@ -2043,6 +2043,7 @@ default-groups = ["dev", "monitoring", "train", "ui"]
 dependencies = [
     { name = "fastapi", extra = ["standard"] },
     { name = "joblib" },
+    { name = "lightgbm" },
     { name = "pandas" },
     { name = "pydantic" },
     { name = "scikit-learn" },
@@ -2060,7 +2061,6 @@ monitoring = [
 train = [
     { name = "dvc" },
     { name = "jupyter" },
-    { name = "lightgbm" },
     { name = "matplotlib" },
     { name = "mlflow" },
     { name = "optuna" },
@@ -2078,6 +2078,7 @@ ui = [
 requires-dist = [
     { name = "fastapi", extras = ["standard"], specifier = ">=0.115" },
     { name = "joblib", specifier = ">=1.4" },
+    { name = "lightgbm", specifier = ">=4.5" },
     { name = "pandas", specifier = ">=2.2,<3" },
     { name = "pydantic", specifier = ">=2.9" },
     { name = "scikit-learn", specifier = ">=1.6" },
@@ -2093,7 +2094,6 @@ monitoring = [{ name = "evidently", specifier = ">=0.7" }]
 train = [
     { name = "dvc", specifier = ">=3.67.1" },
     { name = "jupyter", specifier = ">=1.1" },
-    { name = "lightgbm", specifier = ">=4.7.0" },
     { name = "matplotlib", specifier = ">=3.9" },
     { name = "mlflow", specifier = ">=3.0" },
     { name = "optuna", specifier = ">=5.1.0" },
