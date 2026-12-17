@@ -1,0 +1,50 @@
+{
+  "date": "2026-12-17T15:04:44+00:00",
+  "rows": 1000,
+  "agreement": {
+    "max_abs_diff_100k": 0.0,
+    "max_abs_diff_usd": 0.0,
+    "test_rmse_on_sample": 0.3974
+  },
+  "latency": {
+    "MLflow (`mlflow models serve`)": {
+      "single": {
+        "median_ms": 15.18,
+        "p95_ms": 18.02
+      },
+      "batch": {
+        "median_ms": 79.91,
+        "p95_ms": 98.83
+      }
+    },
+    "API FastAPI (`/predict`)": {
+      "single": {
+        "median_ms": 19.04,
+        "p95_ms": 24.1
+      },
+      "batch": {
+        "median_ms": 185.86,
+        "p95_ms": 259.22
+      }
+    }
+  },
+  "batch_size": 1000,
+  "invalid_inputs_status": {
+    "latitude hors Californie": {
+      "MLflow (`mlflow models serve`)": 200,
+      "API FastAPI (`/predict`)": 422
+    },
+    "champ manquant": {
+      "MLflow (`mlflow models serve`)": 400,
+      "API FastAPI (`/predict`)": 422
+    },
+    "texte au lieu d'un nombre": {
+      "MLflow (`mlflow models serve`)": 400,
+      "API FastAPI (`/predict`)": 422
+    },
+    "chambres > pièces": {
+      "MLflow (`mlflow models serve`)": 200,
+      "API FastAPI (`/predict`)": 422
+    }
+  }
+}

@@ -122,6 +122,20 @@ def test_warnings_for_unusual_inputs(client):
     assert not any(w.startswith("Population =") for w in warnings)  # pas de doublon
 
 
+def test_batch_warnings_match_single_ones(client):
+    """Avertissements calculés sur tout le lot : chaque ligne garde les siens, dans l'ordre."""
+    houses = [
+        HOUSE,
+        HOUSE | {"Population": 22.0, "AveOccup": 40.0},
+        HOUSE | {"MedInc": 15.0, "Latitude": 37.45, "Longitude": -122.18},  # haut de gamme
+        HOUSE | {"AveRooms": 150.0, "AveBedrms": 40.0, "Population": 30_000.0},
+    ]
+    batch = client.post("/predict/batch", json={"items": houses}, headers=AUTH).json()
+    singles = [client.post("/predict", json=h, headers=AUTH).json()["warnings"] for h in houses]
+    assert [p["warnings"] for p in batch["predictions"]] == singles
+    assert singles[0] == [] and all(singles[1:])
+
+
 def test_batch_matches_single_predictions(client):
     other = HOUSE | {"MedInc": 8.0, "Latitude": 37.8, "Longitude": -122.4}
     body = client.post("/predict/batch", json={"items": [HOUSE, other]}, headers=AUTH).json()

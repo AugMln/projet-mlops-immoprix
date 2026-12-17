@@ -1,6 +1,9 @@
-.PHONY: install data data-push mlflow-server train tune register export promote mlflow-report api ui test test-fast smoke lint format pre-commit drift mlflow-serve docker-build docker-run compose-up compose-down
+.PHONY: install data data-push mlflow-server train tune register export promote mlflow-report api ui test test-fast smoke lint format pre-commit drift mlflow-serve compare-serving docker-build docker-run compose-up compose-down
 
 MLFLOW_PORT ?= 5000
+# Serveur MLflow local, transmis aux commandes `mlflow` (qui ne lisent pas .env)
+MLFLOW_TRACKING_URI ?= http://127.0.0.1:$(MLFLOW_PORT)
+export MLFLOW_TRACKING_URI
 
 install:
 	uv sync
@@ -65,8 +68,13 @@ format:
 drift:
 	uv run python -m immoprix.drift
 
+# Champion servi par MLflow (POST /invocations), à comparer à l'API FastAPI
 mlflow-serve:
 	uv run mlflow models serve -m "models:/california-housing@champion" -p 5001 --env-manager local
+
+# Serving MLflow (make mlflow-serve) vs API FastAPI (make api) -> reports/serving/
+compare-serving:
+	uv run python scripts/compare_serving.py
 
 docker-build:
 	docker build -t immoprix-api .

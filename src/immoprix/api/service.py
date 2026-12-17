@@ -70,34 +70,46 @@ class ModelService:
     def family(self) -> str:
         return str(self.metadata.get("model_family"))
 
-    def _warnings(self, row: pd.Series, upper: float) -> list[str]:
-        warnings = []
-        low_population = row["Population"] < LOW_POPULATION
-        if low_population:
-            warnings.append(
-                f"Secteur très peu peuplé ({row['Population']:.0f} habitants) : son prix médian "
-                "repose sur quelques logements, l'estimation est moins fiable."
-            )
-        for feature, (low, high) in self._clip_bounds.iterrows():
-            value = row[feature]
-            if feature == "Population" and low_population:
-                continue  # déjà signalé ci-dessus
-            if value < low or value > high:
-                bound = low if value < low else high
-                warnings.append(
-                    f"{feature} = {value:g} est inhabituel : le modèle le traite comme {bound:.3g}."
+    def _warnings(self, X: pd.DataFrame, upper: np.ndarray) -> list[list[str]]:
+        """Points d'attention de chaque ligne. Contrôles vectorisés sur tout le lot : seules
+        les lignes signalées sont parcourues (un lot de 1 000 biens en compte peu)."""
+        population = X["Population"].to_numpy(dtype=float)
+        low_population = population < LOW_POPULATION
+        features = list(self._clip_bounds.index)
+        values = X[features].to_numpy(dtype=float)
+        low = self._clip_bounds["low"].to_numpy(dtype=float)
+        high = self._clip_bounds["high"].to_numpy(dtype=float)
+        unusual = (values < low) | (values > high)
+        if "Population" in features:  # petit secteur : déjà signalé par son propre message
+            unusual[:, features.index("Population")] &= ~low_population
+        high_end = np.asarray(upper) > TARGET_CAP
+
+        warnings: list[list[str]] = [[] for _ in range(len(X))]
+        for i in np.flatnonzero(low_population | unusual.any(axis=1) | high_end):
+            if low_population[i]:
+                warnings[i].append(
+                    f"Secteur très peu peuplé ({population[i]:.0f} habitants) : son prix médian "
+                    "repose sur quelques logements, l'estimation est moins fiable."
                 )
-        if upper > TARGET_CAP:
-            warnings.append(
-                "Bien haut de gamme : les données d'entraînement s'arrêtent à 500 K$, "
-                "le prix réel peut être plus élevé que l'estimation."
-            )
+            for j in np.flatnonzero(unusual[i]):
+                value = values[i, j]
+                bound = low[j] if value < low[j] else high[j]
+                warnings[i].append(
+                    f"{features[j]} = {value:g} est inhabituel : le modèle le traite comme "
+                    f"{bound:.3g}."
+                )
+            if high_end[i]:
+                warnings[i].append(
+                    "Bien haut de gamme : les données d'entraînement s'arrêtent à 500 K$, "
+                    "le prix réel peut être plus élevé que l'estimation."
+                )
         return warnings
 
     def predict(self, X: pd.DataFrame) -> list[dict[str, Any]]:
         """Prix, fourchette et points d'attention pour chaque ligne de X (8 features brutes)."""
         X = X[FEATURES]
         pred, lower, upper = self.model.predict_interval(X)
+        warnings = self._warnings(X, upper)
         return [
             {
                 "price": float(p),
@@ -109,9 +121,9 @@ class ModelService:
                     "lower_usd": to_usd(lo),
                     "upper_usd": to_usd(hi),
                 },
-                "warnings": self._warnings(row, hi),
+                "warnings": w,
             }
-            for (_, row), p, lo, hi in zip(X.iterrows(), pred, lower, upper, strict=True)
+            for p, lo, hi, w in zip(pred, lower, upper, warnings, strict=True)
         ]
 
     def explain(self, features: dict[str, float]) -> dict[str, Any]:

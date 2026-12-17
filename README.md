@@ -40,6 +40,8 @@ uv run pre-commit install   # vérifications ruff et fichiers à chaque commit
 | `make pre-commit`    | Lance les hooks pre-commit sur tout le dépôt               |
 | `make smoke`         | Test de fumée de l'API lancée en local (`SMOKE_URL` pour une autre URL) |
 | `make drift`         | Génère le rapport de drift Evidently dans `reports/`       |
+| `make mlflow-serve`  | Sert le champion avec MLflow (http://127.0.0.1:5001/invocations) |
+| `make compare-serving` | Compare le serving MLflow et l'API FastAPI (`reports/serving/`) |
 | `make docker-build`  | Construit l'image Docker de l'API                          |
 | `make compose-up`    | Lance API + Postgres + Streamlit en local (`make compose-down` pour arrêter) |
 
@@ -370,7 +372,7 @@ les estimations faites depuis l'interface sont journalisées dans Postgres.
 
 ### Tests et qualité
 
-- **109 tests pytest**, couverture **95 %** (avec branches). Le seuil `fail_under = 85` est
+- **110 tests pytest**, couverture **95 %** (avec branches). Le seuil `fail_under = 85` est
   dans `pyproject.toml` : `make test` et la CI échouent en dessous. Ils couvrent les données
   et le schéma Pandera, les features, les fourchettes conformes, l'entraînement, Optuna, le
   Registry et l'export (sur un MLflow temporaire), l'API (auth, 422, limite de débit, lot,
@@ -422,6 +424,54 @@ Secrets GitHub utilisés : `RENDER_DEPLOY_HOOK_URL`, `API_KEY`, `ADMIN_API_KEY` 
 que sur Render) et, en option, `MLFLOW_TRACKING_URI`, `MLFLOW_TRACKING_USERNAME`,
 `MLFLOW_TRACKING_PASSWORD`.
 
+### Serving MLflow vs API FastAPI (`scripts/compare_serving.py`)
+
+Le champion du Registry peut aussi être servi directement par MLflow, sans code :
+
+```powershell
+make mlflow-server        # Registry (terminal 1)
+make mlflow-serve         # mlflow models serve -m models:/california-housing@champion -p 5001
+Invoke-RestMethod http://127.0.0.1:5001/invocations -Method Post -ContentType application/json `
+  -Body '{"dataframe_records": [{"MedInc": 8.3, "HouseAge": 41, "AveRooms": 6.98, "AveBedrms": 1.02, "Population": 322, "AveOccup": 2.56, "Latitude": 37.88, "Longitude": -122.23}]}'
+# → {"predictions": [4.0075]}   (en 100 K$ : la valeur de POST /predict, que l'API arrondit à 400 800 $)
+```
+
+`make compare-serving` envoie les mêmes secteurs aux deux serveurs (API lancée avec
+`RATE_LIMIT=1000000/minute` pour ne pas mesurer la limite de débit) et écrit
+`reports/serving/comparison.{md,json}`. Mesures locales, un processus par serveur,
+1 000 secteurs du jeu de test :
+
+| | MLflow (`/invocations`) | API FastAPI |
+|---|---|---|
+| Prédictions | identiques : écart maximal **0** sur 1 000 secteurs | |
+| Latence, 1 secteur (médiane / p95) | 15 / 18 ms | 19 / 24 ms |
+| Latence, lot de 1 000 (médiane / p95) | 80 / 99 ms | 186 / 259 ms |
+| Latitude 99° ; chambres > pièces | **200** (prédiction absurde renvoyée) | 422, avec un message par champ |
+| Champ manquant ; texte au lieu d'un nombre | 400 | 422 |
+| Fourchette à 90 % | non (`predict` seulement) | oui |
+| Points d'attention, explication SHAP | non | oui |
+| Clé d'API, limite de débit | non | oui |
+| Journal des prédictions, métriques Prometheus | non | oui |
+| Image Docker | MLflow et ses dépendances (`mlflow models build-docker`) | dépendances minimales, sans MLflow (850 Mo) |
+
+**Lecture.** Les deux servent exactement le même modèle. MLflow est un peu plus rapide
+parce qu'il en fait moins : il renvoie seulement le prix, sans fourchette, avertissements
+ni journal. Sur un secteur, la différence (4 ms) est négligeable. Sur un lot, le travail en
+plus de FastAPI se voit davantage : fourchette conforme, avertissements, réponse environ
+5 fois plus riche, écriture de 1 000 lignes dans le journal. Surtout, MLflow ne vérifie que
+le schéma (types, colonnes) : une latitude hors de Californie ou plus de chambres que de
+pièces donnent une prédiction sans aucun signal. **On garde FastAPI en production**
+(validation métier, sécurité, observabilité, fourchettes). `mlflow models serve` reste utile
+pour tester rapidement une version du Registry (`-m models:/california-housing/2`) avant
+de l'exporter.
+
+**Optimisation trouvée par cette mesure :** la première version de l'API mettait
+**342 ms** sur un lot de 1 000. La cause : les avertissements étaient calculés ligne par
+ligne avec `iterrows`. Le calcul est maintenant vectorisé sur tout le lot
+(`ModelService._warnings`), ce qui donne 186 ms. Les sorties restent identiques sur
+4 435 secteurs (dont 813 avec avertissements), et un test vérifie que le lot et les
+requêtes unitaires donnent les mêmes avertissements.
+
 ## Structure
 
 ```
@@ -429,7 +479,7 @@ src/immoprix/   code Python (données, entraînement, API, drift)
 notebooks/      analyse exploratoire et analyse SHAP
 app/            interface Streamlit
 tests/          tests pytest
-scripts/        test de fumée d'une API déployée
+scripts/        test de fumée d'une API déployée, comparaison des serveurs
 .github/        workflows GitHub Actions (CI, CD)
 models/         modèle exporté utilisé par l'API
 data/           données (gérées par DVC, hors git)
