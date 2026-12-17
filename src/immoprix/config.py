@@ -66,6 +66,8 @@ RANDOM_STATE: int = PARAMS.get("base", {}).get("random_state", 42)
 TEST_SIZE: float = PARAMS.get("prepare", {}).get("test_size", 0.2)
 N_GEO_CLUSTERS: int = PARAMS.get("features", {}).get("n_geo_clusters", 10)
 CLUSTER_GAMMA: float = PARAMS.get("features", {}).get("cluster_gamma", 1.0)
+INTERVAL_ALPHA: float = PARAMS.get("intervals", {}).get("alpha", 0.1)
+INTERVAL_SCALE_POWER: float = PARAMS.get("intervals", {}).get("scale_power", 1.0)
 TRAIN_PARAMS: dict = {"cv_folds": 5} | PARAMS.get("train", {})
 TUNING_PARAMS: dict = {"top_k": 2, "n_trials": 50, "cv_folds": 3, "timeout_s": 1500} | PARAMS.get(
     "tuning", {}

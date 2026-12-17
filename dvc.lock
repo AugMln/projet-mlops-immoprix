@@ -21,8 +21,8 @@ stages:
       size: 1915795
     - path: src/immoprix/config.py
       hash: md5
-      md5: fcf09271b9c8c238f9536a1bb474da9e
-      size: 2756
+      md5: b32b9cc968128063ec2c0c78688946df
+      size: 2908
     - path: src/immoprix/schemas.py
       hash: md5
       md5: a2618403b1a41348355d81991efdb327
@@ -81,8 +81,8 @@ stages:
       size: 4509
     - path: src/immoprix/tracking.py
       hash: md5
-      md5: 944c59ed7ccbe2623e6d59a1df0aa1f0
-      size: 4724
+      md5: 0892c2010c79e975de5e8b9fa3014e01
+      size: 7235
     - path: src/immoprix/train.py
       hash: md5
       md5: ba4a0fe62e2e921632048f3a8bd86763
@@ -97,8 +97,8 @@ stages:
     outs:
     - path: reports/baselines.json
       hash: md5
-      md5: 67a9d14b47b6d4f10d711fe04d265c55
-      size: 3909
+      md5: 777a69767efcdc8190444a7b279056fb
+      size: 3904
   tune:
     cmd: python -m immoprix.tuning
     deps:
@@ -112,29 +112,36 @@ stages:
       size: 1455776
     - path: reports/baselines.json
       hash: md5
-      md5: 67a9d14b47b6d4f10d711fe04d265c55
-      size: 3909
+      md5: 777a69767efcdc8190444a7b279056fb
+      size: 3904
     - path: src/immoprix/features.py
       hash: md5
       md5: 07b42d11c624304becaf0435690f767b
       size: 6122
+    - path: src/immoprix/intervals.py
+      hash: md5
+      md5: 5448e1408d5ae6afbec2d051f6db4197
+      size: 4302
     - path: src/immoprix/models.py
       hash: md5
       md5: 66b9399cddac9046cd3af7cc757a292f
       size: 4509
     - path: src/immoprix/tracking.py
       hash: md5
-      md5: 944c59ed7ccbe2623e6d59a1df0aa1f0
-      size: 4724
+      md5: 0892c2010c79e975de5e8b9fa3014e01
+      size: 7235
     - path: src/immoprix/tuning.py
       hash: md5
-      md5: 32c8d4f78b98d835d7d49d48fa9e89b0
-      size: 5290
+      md5: 0fcc00fb14763949132405b9b830defb
+      size: 5542
     params:
       params.yaml:
         features:
           n_geo_clusters: 10
           cluster_gamma: 1.0
+        intervals:
+          alpha: 0.1
+          scale_power: 1.0
         train:
           cv_folds: 5
         tuning:
@@ -145,5 +152,5 @@ stages:
     outs:
     - path: reports/tuning.json
       hash: md5
-      md5: 726af71c0cce6d60d43452a2a8f2654d
-      size: 2397
+      md5: 4f9ddcb4df35da9f51fe425b0fb40908
+      size: 3050

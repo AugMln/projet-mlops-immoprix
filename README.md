@@ -114,6 +114,28 @@ Prérequis : serveur MLflow lancé (`make mlflow-server`, interface sur http://1
 Toutes les familles progressent avec les features construites. Le meilleur modèle, LightGBM
 optimisé, se trompe en moyenne de 38 K$ (RMSE), contre 61 K$ pour la baseline linéaire.
 
+### Fourchettes de prix à 90 % (`src/immoprix/intervals.py`)
+
+Chaque estimation est accompagnée d'une fourchette qui contient le vrai prix dans 90 % des
+cas. Elle est obtenue par **prédiction conforme**, une méthode qui fonctionne avec n'importe
+quel modèle et ne suppose rien sur la loi des erreurs :
+
+1. on calibre sur les erreurs hors-échantillon de la validation croisée du train : pas de
+   données sacrifiées, et le modèle final est entraîné sur tout le train ;
+2. les erreurs grandissent avec le prix, donc on calibre l'erreur **relative** : la fourchette
+   vaut prix prédit ± q × prix prédit (q = 0,28 pour le modèle retenu) ;
+3. la couverture réelle est mesurée sur le test, et enregistrée dans MLflow avec une figure.
+
+| Fourchette | Couverture test | Pire tranche de prix | Largeur moyenne |
+|---|---|---|---|
+| Largeur fixe (± 56 K$) | 90,6 % | 78,5 % (biens chers) | 112 K$ |
+| **Relative (± 28 %)** | **90,1 %** | **89,3 %** | **108 K$** |
+
+Une fourchette de largeur fixe atteint 90 % en moyenne, mais elle est trop large pour les
+biens bon marché (99 %) et trop étroite pour les biens chers (79 %). La fourchette relative
+est fiable dans toutes les tranches de prix. Exemple : pour une estimation de 200 K$, la
+fourchette va de 144 K$ à 256 K$.
+
 ## Structure
 
 ```

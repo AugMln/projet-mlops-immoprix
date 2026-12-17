@@ -104,6 +104,9 @@ def test_tune_family_logs_trials_and_model(data, mlflow_tmp):
         experiment_names=[MLFLOW_EXPERIMENT], filter_string="tags.stage = 'trial'"
     )
     assert len(trials) == 2
+    assert 0 < result["test_interval_coverage"] <= 1
     model = mlflow.sklearn.load_model(result["model_uri"])
     X_test, _ = data["test"]
-    assert model.predict(X_test).shape == (len(X_test),)
+    pred, lower, upper = model.predict_interval(X_test)  # le modèle enregistré a ses fourchettes
+    assert pred.shape == (len(X_test),)
+    assert (lower <= pred).all() and (pred <= upper).all()

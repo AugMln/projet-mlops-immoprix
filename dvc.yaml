@@ -56,12 +56,14 @@ stages:
       - data/processed/train.csv
       - data/processed/test.csv
       - src/immoprix/tuning.py
+      - src/immoprix/intervals.py
       - src/immoprix/models.py
       - src/immoprix/features.py
       - src/immoprix/tracking.py
     params:
       - features
       - train
+      - intervals
       - tuning
     metrics:
       - reports/tuning.json:

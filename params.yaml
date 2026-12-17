@@ -13,6 +13,10 @@ features:
 train:
   cv_folds: 5 # validation croisée des modèles de référence et des modèles optimisés
 
+intervals:
+  alpha: 0.1 # fourchettes à 90 % (prédiction conforme)
+  scale_power: 1.0 # largeur ∝ prix prédit^p (0 = largeur fixe, 1 = erreur relative)
+
 tuning:
   top_k: 2 # nombre de familles de modèles optimisées (les meilleures en référence)
   n_trials: 50 # essais Optuna par famille

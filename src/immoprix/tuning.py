@@ -22,6 +22,7 @@ from optuna.visualization.matplotlib import plot_optimization_history, plot_para
 
 from immoprix.config import (
     BASELINES_REPORT_PATH,
+    INTERVAL_ALPHA,
     RANDOM_STATE,
     TEST_PATH,
     TRAIN_PARAMS,
@@ -102,6 +103,7 @@ def tune_family(
             y_test,
             cv_folds=final_cv_folds or TRAIN_PARAMS["cv_folds"],
             log_model=True,
+            alpha=INTERVAL_ALPHA,
         )
 
     return {
@@ -134,6 +136,10 @@ def main() -> None:
         gain = c["cv_rmse"] - r["cv_rmse"]
         print(f"  CV RMSE {c['cv_rmse']:.4f} -> {r['cv_rmse']:.4f} (gain {gain:.4f})")
         print(f"  Test RMSE={r['test_rmse']:.4f}  R²={r['test_r2']:.4f}")
+        print(
+            f"  Fourchette ±{r['conformal_quantile']:.3f} : couverture test "
+            f"{r['test_interval_coverage']:.1%}, largeur {r['test_interval_mean_width']:.3f}"
+        )
         results.append(r | {"baseline_cv_rmse": c["cv_rmse"]})
 
     results.sort(key=lambda r: r["cv_rmse"])

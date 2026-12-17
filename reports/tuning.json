@@ -2,8 +2,8 @@
   "best": {
     "model_family": "lightgbm",
     "feature_set": "engineered",
-    "run_id": "b98b83e668144991a1e4f36681994c8a",
-    "model_uri": "models:/m-79c695d682c747f4a4e3063d50001485",
+    "run_id": "aa1d697c0f9940a6a5848f5d52a9a386",
+    "model_uri": "models:/m-70177eb6b22947cabf664fcbcd0c67b1",
     "best_params": {
       "n_estimators": 1000,
       "learning_rate": 0.01362893345502911,
@@ -20,14 +20,18 @@
     "test_rmse": 0.3794771548280262,
     "test_mae": 0.2431821051567676,
     "test_r2": 0.8555780604823249,
+    "test_interval_coverage": 0.901143583227446,
+    "test_interval_mean_width": 1.0815094933378826,
+    "test_interval_coverage_worst_band": 0.8932655654383735,
+    "conformal_quantile": 0.2806362775673217,
     "baseline_cv_rmse": 0.40571230450298845
   },
   "candidates": [
     {
       "model_family": "lightgbm",
       "feature_set": "engineered",
-      "run_id": "b98b83e668144991a1e4f36681994c8a",
-      "model_uri": "models:/m-79c695d682c747f4a4e3063d50001485",
+      "run_id": "aa1d697c0f9940a6a5848f5d52a9a386",
+      "model_uri": "models:/m-70177eb6b22947cabf664fcbcd0c67b1",
       "best_params": {
         "n_estimators": 1000,
         "learning_rate": 0.01362893345502911,
@@ -44,13 +48,17 @@
       "test_rmse": 0.3794771548280262,
       "test_mae": 0.2431821051567676,
       "test_r2": 0.8555780604823249,
+      "test_interval_coverage": 0.901143583227446,
+      "test_interval_mean_width": 1.0815094933378826,
+      "test_interval_coverage_worst_band": 0.8932655654383735,
+      "conformal_quantile": 0.2806362775673217,
       "baseline_cv_rmse": 0.40571230450298845
     },
     {
       "model_family": "hist_gb",
       "feature_set": "engineered",
-      "run_id": "dd0763d905b5404094bf85d86f096722",
-      "model_uri": "models:/m-b08ee0cf9de1498fbe30d84562633864",
+      "run_id": "e566f2f1209845d7a349698ec919c2f9",
+      "model_uri": "models:/m-1d22fcc2ca084e358166dc8dea45681c",
       "best_params": {
         "learning_rate": 0.01757125578876843,
         "max_iter": 800,
@@ -65,6 +73,10 @@
       "test_rmse": 0.39619613685296495,
       "test_mae": 0.25827336110200794,
       "test_r2": 0.842571856220349,
+      "test_interval_coverage": 0.9047013977128335,
+      "test_interval_mean_width": 1.1571049243033031,
+      "test_interval_coverage_worst_band": 0.8831003811944091,
+      "conformal_quantile": 0.3003764778603752,
       "baseline_cv_rmse": 0.409018007580974
     }
   ]
