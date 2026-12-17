@@ -299,7 +299,18 @@ Le blueprint décrit un service web Docker (offre gratuite, Francfort), avec le 
 Hook) seulement si les tests passent. Sur l'offre gratuite, le service s'endort après 15 minutes
 sans requête : la première requête suivante prend environ une minute.
 
-URL publique : *(à compléter après le premier déploiement)*
+**API en production : https://immoprix-api-5pkj.onrender.com**
+([documentation](https://immoprix-api-5pkj.onrender.com/docs),
+[état](https://immoprix-api-5pkj.onrender.com/health)). Journal des prédictions dans **Neon**
+(Postgres, Francfort).
+
+Vérifié après déploiement : authentification (401 sans clé), prédiction (~200 ms aller-retour,
+mêmes résultats qu'en local), explication, lot, erreur 422, journal écrit dans Neon et lu par
+`/admin/predictions`, métriques, CORS.
+
+| | |
+|---|---|
+| ![Documentation en production](reports/api/06_render_docs.png) Documentation sur Render | ![Explication en production](reports/api/07_render_explain.png) `POST /explain` sur Render |
 
 ## Structure
 
