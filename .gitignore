@@ -25,3 +25,8 @@ PLAN.md
 CLAUDE.md
 CLAUDE.local.md
 .claude/
+
+# Couverture des tests
+.coverage
+coverage.xml
+htmlcov/

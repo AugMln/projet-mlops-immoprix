@@ -1,4 +1,4 @@
-.PHONY: install data data-push mlflow-server train tune register export mlflow-report api ui test lint format drift mlflow-serve docker-build docker-run compose-up compose-down
+.PHONY: install data data-push mlflow-server train tune register export mlflow-report api ui test test-fast lint format pre-commit drift mlflow-serve docker-build docker-run compose-up compose-down
 
 MLFLOW_PORT ?= 5000
 
@@ -35,12 +35,19 @@ api:
 ui:
 	uv run streamlit run app/streamlit_app.py
 
+# Tests + couverture (échoue sous le seuil fail_under de pyproject.toml)
 test:
-	uv run pytest -v
+	uv run pytest --cov --cov-report=term --cov-report=xml
+
+test-fast:
+	uv run pytest -q
 
 lint:
 	uv run ruff check .
 	uv run ruff format --check .
+
+pre-commit:
+	uv run pre-commit run --all-files
 
 format:
 	uv run ruff format .

@@ -1,0 +1,30 @@
+# Vérifications avant chaque commit : `uv run pre-commit install` (une fois), puis automatique.
+# Lancer sur tout le dépôt : `make pre-commit`. Les mêmes contrôles tournent dans la CI.
+# Fichiers générés (DVC, export du modèle, notebooks) exclus : les modifier changerait leurs empreintes.
+exclude: ^(models/|reports/.*\.json$|dvc\.lock$|.*\.ipynb$|\.python-version$)
+repos:
+  - repo: https://github.com/pre-commit/pre-commit-hooks
+    rev: v6.0.0
+    hooks:
+      - id: trailing-whitespace
+      - id: end-of-file-fixer
+      - id: check-yaml
+      - id: check-toml
+      - id: check-merge-conflict
+      - id: check-added-large-files
+        args: ["--maxkb=1000"]
+      - id: detect-private-key
+
+  # ruff de l'environnement uv (version fixée par uv.lock, identique à `make lint` et à la CI)
+  - repo: local
+    hooks:
+      - id: ruff-check
+        name: ruff check
+        entry: uv run ruff check --fix --force-exclude
+        language: system
+        types_or: [python, pyi]
+      - id: ruff-format
+        name: ruff format
+        entry: uv run ruff format --force-exclude
+        language: system
+        types_or: [python, pyi]
