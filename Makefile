@@ -1,4 +1,4 @@
-.PHONY: install data data-push mlflow-server train tune register export mlflow-report api ui test test-fast lint format pre-commit drift mlflow-serve docker-build docker-run compose-up compose-down
+.PHONY: install data data-push mlflow-server train tune register export mlflow-report api ui test test-fast smoke lint format pre-commit drift mlflow-serve docker-build docker-run compose-up compose-down
 
 MLFLOW_PORT ?= 5000
 
@@ -41,6 +41,11 @@ test:
 
 test-fast:
 	uv run pytest -q
+
+# Test de fumée d'une API lancée (clés lues dans API_KEY / ADMIN_API_KEY)
+SMOKE_URL ?= http://127.0.0.1:8000
+smoke:
+	uv run python scripts/smoke_test.py --url $(SMOKE_URL)
 
 lint:
 	uv run ruff check .

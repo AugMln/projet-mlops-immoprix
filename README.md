@@ -1,5 +1,7 @@
 # ImmoPrix — Prédiction des prix immobiliers en Californie
 
+[![CI](https://github.com/AugMln/projet-mlops-immoprix/actions/workflows/ci.yml/badge.svg)](https://github.com/AugMln/projet-mlops-immoprix/actions/workflows/ci.yml)
+
 Projet MLOps : cycle de vie complet d'un modèle de régression sur le jeu de données
 *California Housing* (prédiction de `MedHouseVal`, en 100 K$).
 
@@ -15,6 +17,7 @@ Voir [`Projet_MLOPS.ipynb`](Projet_MLOPS.ipynb) pour le sujet.
 
 ```powershell
 uv sync
+uv run pre-commit install   # vérifications ruff et fichiers à chaque commit
 ```
 
 ## Commandes principales
@@ -30,7 +33,10 @@ uv sync
 | `make export`        | Exporte le modèle `champion` vers `models/model.joblib`    |
 | `make api`           | Lance l'API FastAPI (http://127.0.0.1:8000/docs)           |
 | `make ui`            | Lance l'interface Streamlit (http://127.0.0.1:8501)        |
-| `make test`          | Lance les tests unitaires                                  |
+| `make test`          | Lance les tests avec la couverture (échoue sous 85 %)      |
+| `make lint`          | Vérifie le code avec ruff (`make format` pour corriger)    |
+| `make pre-commit`    | Lance les hooks pre-commit sur tout le dépôt               |
+| `make smoke`         | Test de fumée de l'API lancée en local (`SMOKE_URL` pour une autre URL) |
 | `make drift`         | Génère le rapport de drift Evidently dans `reports/`       |
 | `make docker-build`  | Construit l'image Docker de l'API                          |
 | `make compose-up`    | Lance API + Postgres + Streamlit en local (`make compose-down` pour arrêter) |
@@ -358,6 +364,37 @@ les estimations faites depuis l'interface sont journalisées dans Postgres.
 | ![Explorer le marché](reports/ui/04_marche.png) Explorer le marché | ![Admin Modèles](reports/ui/05_admin_modeles.png) Admin · Modèles |
 | ![Admin Production](reports/ui/06_admin_production.png) Admin · Production | ![Accueil](reports/ui/01_accueil.png) Accueil |
 
+## Mission 5 — Tests et intégration continue
+
+### Tests et qualité
+
+- **102 tests pytest**, couverture **95 %** (avec branches). Le seuil `fail_under = 85` est
+  dans `pyproject.toml` : `make test` et la CI échouent en dessous. Ils couvrent les données
+  et le schéma Pandera, les features, les fourchettes conformes, l'entraînement, Optuna, le
+  Registry et l'export (sur un MLflow temporaire), l'API (auth, 422, limite de débit, lot,
+  explication, journal SQLite), l'interface et l'export des runs MLflow.
+- **pre-commit** (`.pre-commit-config.yaml`) : espaces et fins de fichiers, YAML/TOML, gros
+  fichiers, clés privées, et ruff (lint + format) pris dans l'environnement uv, donc à la
+  même version que la CI. Les fichiers générés (modèle, rapports JSON de DVC, notebooks) sont
+  exclus : les corriger changerait leurs empreintes dans `dvc.lock`.
+
+### CI (`.github/workflows/ci.yml`)
+
+À chaque push et à chaque Pull Request :
+
+| Job | Étapes |
+|---|---|
+| **Lint et tests** | `uv sync --locked` → pre-commit (ruff, format, fichiers) → pytest avec seuil de couverture (rapport dans le résumé du run, `coverage.xml` en artefact) |
+| **Validation des données** | Régénération du jeu brut depuis scikit-learn → **validation Pandera** → nettoyage et split (le remote DVC étant local, la CI rejoue ces étapes déterministes au lieu de `dvc pull`) |
+| **Images Docker et test de fumée** | Après les deux premiers : construction des images API et interface (cache GitHub Actions) → `docker compose up --wait` (API + Postgres + Streamlit) → **test de fumée** de bout en bout |
+
+Le test de fumée (`scripts/smoke_test.py`, bibliothèque standard uniquement) vérifie :
+`/health` (modèle chargé, base joignable), 401 sans clé, une estimation cohérente
+(borne basse ≤ prix ≤ borne haute), 422 sur une entrée invalide, la présence de la prédiction
+dans le journal Postgres (`/admin/predictions`), les métriques Prometheus et la santé de
+Streamlit. Les clés sont lues dans `API_KEY` / `ADMIN_API_KEY`, jamais passées en argument.
+Le même script sert au déploiement continu, contre l'URL de Render.
+
 ## Structure
 
 ```
@@ -365,6 +402,8 @@ src/immoprix/   code Python (données, entraînement, API, drift)
 notebooks/      analyse exploratoire et analyse SHAP
 app/            interface Streamlit
 tests/          tests pytest
+scripts/        test de fumée d'une API déployée
+.github/        workflows GitHub Actions (CI)
 models/         modèle exporté utilisé par l'API
 data/           données (gérées par DVC, hors git)
 reports/        rapports générés (drift, figures)
