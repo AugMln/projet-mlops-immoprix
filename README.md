@@ -165,6 +165,42 @@ Le serveur MLflow est local. Pour consulter les expériences sans lui :
 | ![Optuna](reports/mlflow/05_optuna.png) Historique Optuna | ![Registry](reports/mlflow/06_registry.png) Model Registry |
 | ![Version](reports/mlflow/07_version_champion.png) Version `champion` et ses tags | |
 
+## Mission 3 — Analyse des features (SHAP)
+
+Rapport complet : [`notebooks/02_shap.ipynb`](notebooks/02_shap.ipynb), sur le modèle `champion`
+exporté et le jeu de test (figures dans `reports/figures/shap_*.png`, également journalisées
+dans MLflow, dossier `shap/` du run du champion).
+
+Pour chaque bien, **prix prédit = prix moyen (192 K$) + somme des contributions SHAP** des 26
+features vues par le modèle. Les contributions sont regroupées en 6 thèmes métier, sans perte
+puisqu'une somme reste exacte.
+
+| | |
+|---|---|
+| ![Importance par thème](reports/figures/shap_importance_themes.png) | ![Beeswarm](reports/figures/shap_beeswarm.png) |
+| ![Carte de l'emplacement](reports/figures/shap_carte_emplacement.png) | ![Bien le plus cher](reports/figures/shap_waterfall_cher.png) |
+
+| Question | Réponse |
+|---|---|
+| Qu'est-ce qui fixe le prix ? | L'**emplacement** (50 % de l'importance), le **revenu du quartier** (20 %), l'**occupation** (16 %) et la **taille** des logements (10 %). L'ancienneté et la population du secteur sont marginales. |
+| Quel est l'effet de l'emplacement ? | +69 K$ à moins de 5 km de la côte, −76 K$ au-delà de 120 km, avec une transition nette vers 50 km. La baie de San Francisco et la côte de Los Angeles à Orange County sont les zones les plus valorisées. |
+| Et celui du revenu ? | Croissant et presque linéaire : de −29 K$ (moins de 20 K$ de revenu médian) à +105 K$ (plus de 80 K$). |
+| Les explications sont-elles lisibles ? | Oui : les interactions sont faibles (1,8 K$ au plus pour une paire), le modèle est presque additif. |
+| Les features construites sont-elles utiles ? | Oui : 63 % de l'importance ; sans elles, le RMSE passe de 37,9 à 40,9 K$, et les arbres doivent reconstruire eux-mêmes l'interaction latitude × longitude (24 K$ contre 1,7 K$). |
+| Quelle mesure d'importance retenir ? | SHAP (signée, en K$, par bien), recoupée par le gain et la permutation. Pas l'importance *split*, qui place `Population` au 2ᵉ rang alors qu'elle ne déplace le prix que de 1,5 K$. |
+
+**Analyse locale** (waterfall plots) : le bien le plus cher (467 K$, Orange County) doit son prix
+au revenu (+132 K$) et à la taille des logements (+61 K$) ; le moins cher (49 K$, près de Fresno)
+à l'emplacement (−82 K$). Le plus mal prédit (140 K$ pour 450 K$ réels) est un secteur de 22
+habitants : son prix médian, calculé sur quelques logements, est atypique.
+
+**Limites** : SHAP explique le modèle, pas le marché (une contribution n'est pas un effet
+causal) ; les features géographiques, corrélées, se partagent le crédit et se lisent par thème.
+
+**Réutilisation** : `src/immoprix/explain.py` (`ShapExplainer`, `explain_one`) explique un bien
+en ~90 ms grâce au TreeSHAP intégré à LightGBM, **sans la bibliothèque `shap`** (vérifié par un
+test). Il servira à `POST /explain` (API) et à l'explication en langage simple dans Streamlit.
+
 ## Structure
 
 ```
