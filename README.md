@@ -632,6 +632,28 @@ aussi une alerte de drift et un bootstrap. Avec les réglages d'Optuna, le 1er e
 (`marche_en_hausse`, prix × 1,25) demanderait plutôt une cible corrigée de l'inflation
 qu'un réentraînement.
 
+**En production (17-18 décembre 2026) : la boucle complète.**
+
+1. 1 000 estimations du scénario `hausse_revenus` envoyées à l'API sur Render, avec leurs
+   vrais prix (journal dans Neon). Le champion v1 s'y dégrade : RMSE 0,461 au lieu de 0,380.
+2. `retrain.yml` lancé à la main sur ce trafic (préfixe `sim-hausse_revenus-9a42c82f-`) :
+   alerte (drift de `MedInc` et performance), challenger retenu sur les 4 critères (gain
+   −2,1 %, bootstrap 96 %, référence −1,0 %, couverture 90 %). Il a ouvert la
+   [PR #1](https://github.com/AugMln/projet-mlops-immoprix/pull/1) et lancé la CI sur sa
+   branche (verte).
+3. PR relue et fusionnée : CI de `main`, puis CD (images GHCR, Deploy Hook Render, test de
+   fumée). `/health` de la production annonce `model_version: 2` (commit `f37e4b0`).
+4. `make promote` : la v2 est enregistrée dans le Registry local depuis `models/` et devient
+   `champion`, avec ses tags de déploiement (`reports/mlflow/registry.csv`).
+
+![Registry après le réentraînement](reports/mlflow/08_registry_v2.png)
+
+Ce run a montré un piège : l'analyse hebdomadaire (lundi, 7 derniers jours) aurait pris
+aussi ce trafic simulé, et pu ouvrir une seconde PR sur des données déjà utilisées. Sans
+préfixe demandé, l'analyse de production **exclut maintenant le trafic `sim-`**
+(`load_current` dans `drift.py`), comme l'API exclut déjà les tests de fumée (`smoke-`). Le
+trafic simulé reste analysable par son préfixe.
+
 **Limites assumées :**
 - `dvc.lock` n'est pas mis à jour par la PR : `models/` y reste l'export du champion
   d'origine (étape `export`). `dvc repro` reconstruirait le champion v1 ; le modèle
