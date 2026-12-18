@@ -74,6 +74,18 @@ def test_run_sends_predictions_and_actuals(client, pool):
     assert 0 < out["rmse"] < 5 and 0 <= out["interval_coverage"] <= 1
 
 
+def test_production_window_ignores_simulated_traffic(client, pool):
+    """Sans préfixe (analyse hebdomadaire), le trafic simulé n'est pas compté."""
+    from immoprix.monitoring.drift import load_current
+
+    out = simulate.run("hausse_revenus", 30, client, chunk_size=100, pool=pool)
+    client.predict_batch(pool[FEATURES].head(5).to_dict("records"))  # trafic des agents
+    assert len(load_current(client, request_prefix=out["request_prefix"])) == 30
+    production = load_current(client)
+    assert len(production) == 5
+    assert not production["request_id"].str.startswith("sim-").any()
+
+
 def test_feedback_for_unknown_request_fails_after_retries(client):
     with pytest.raises(ApiError) as exc:
         client.send_feedback("jamais-vu", [1.0], retries=2, wait_s=0)

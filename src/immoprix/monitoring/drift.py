@@ -41,6 +41,10 @@ from immoprix.ui.settings import UISettings
 ACTUAL, PREDICTION = "actual", "prediction"
 
 
+# Préfixe des request_id du trafic simulé (immoprix.monitoring.simulate)
+SIM_PREFIX = "sim-"
+
+
 def reference_frame(model_path: Path = MODEL_PATH) -> pd.DataFrame:
     """Moitié « référence » du test + prédictions du modèle : référence des deux indicateurs."""
     ref = reference_set()
@@ -207,12 +211,21 @@ def analyze(
 def load_current(
     client: ApiClient, since: datetime | None = None, request_prefix: str | None = None
 ) -> pd.DataFrame:
+    """Estimations journalisées par l'API, avec leur vrai prix s'il est connu.
+
+    Sans `request_prefix` (analyse de la production), le trafic simulé (`sim-…`) est exclu :
+    il est analysé à part, par son préfixe, et ne doit pas déclencher l'analyse hebdomadaire.
+    """
     rows = client.monitoring(
         since=since.isoformat() if since else None, request_prefix=request_prefix
     )
     columns = ["id", "created_at", "request_id", "model_version", *FEATURES]
     columns += [PREDICTION, "lower", "upper", ACTUAL]
-    return pd.DataFrame(rows, columns=columns).astype({ACTUAL: float})
+    current = pd.DataFrame(rows, columns=columns).astype({ACTUAL: float})
+    if not request_prefix:
+        simulated = current["request_id"].astype(str).str.startswith(SIM_PREFIX)
+        current = current.loc[~simulated].reset_index(drop=True)
+    return current
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -230,7 +243,7 @@ def main(argv: list[str] | None = None) -> int:
     reference = reference_frame()
     if args.scenario:  # tout le trafic simulé de ce scénario, quelle que soit sa date
         names = list(SCENARIOS) if args.scenario == "tous" else [args.scenario]
-        runs = [(name, None, f"sim-{name}-") for name in names]
+        runs = [(name, None, f"{SIM_PREFIX}{name}-") for name in names]
     else:
         days = args.days or MONITORING_PARAMS["window_days"]
         since = datetime.now(UTC) - timedelta(days=days)
