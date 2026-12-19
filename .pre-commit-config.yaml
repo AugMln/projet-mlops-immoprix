@@ -13,6 +13,8 @@ repos:
       - id: check-merge-conflict
       - id: check-added-large-files
         args: ["--maxkb=1000"]
+        # rapport Evidently de production (~4 Mo par fichier), livrable du sujet
+        exclude: ^reports/drift/prod-hausse_revenus/.*\.html$
       - id: detect-private-key
 
   # ruff de l'environnement uv (version fixée par uv.lock, identique à `make lint` et à la CI)

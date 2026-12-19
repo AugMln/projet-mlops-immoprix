@@ -6,6 +6,8 @@ stages:
     cmd: python -m immoprix.pipeline get-data
     deps:
       - src/immoprix/pipeline.py
+      - src/immoprix/data.py
+      - src/immoprix/config.py
     outs:
       - data/raw/california_housing.csv
 
@@ -13,6 +15,7 @@ stages:
     cmd: python -m immoprix.pipeline validate
     deps:
       - data/raw/california_housing.csv
+      - src/immoprix/pipeline.py
       - src/immoprix/schemas.py
       - src/immoprix/config.py
     metrics:
@@ -24,7 +27,10 @@ stages:
     deps:
       - data/raw/california_housing.csv
       - reports/data_validation.json # prepare passe après validate (qui échoue si invalide)
+      - src/immoprix/pipeline.py
       - src/immoprix/data.py
+      - src/immoprix/schemas.py
+      - src/immoprix/config.py
     params:
       - base.random_state
       - prepare.test_size
@@ -39,8 +45,12 @@ stages:
       - data/processed/test.csv
       - src/immoprix/train.py
       - src/immoprix/models.py
+      - src/immoprix/data.py
       - src/immoprix/features.py
+      - src/immoprix/schemas.py
+      - src/immoprix/intervals.py
       - src/immoprix/tracking.py
+      - src/immoprix/config.py
     params:
       - features
       - train
@@ -55,10 +65,14 @@ stages:
       - data/processed/train.csv
       - data/processed/test.csv
       - src/immoprix/tuning.py
+      - src/immoprix/train.py # FEATURE_SETS
       - src/immoprix/intervals.py
       - src/immoprix/models.py
+      - src/immoprix/data.py
       - src/immoprix/features.py
+      - src/immoprix/schemas.py
       - src/immoprix/tracking.py
+      - src/immoprix/config.py
     params:
       - features
       - train
@@ -73,6 +87,8 @@ stages:
     deps:
       - reports/tuning.json
       - src/immoprix/registry.py
+      - src/immoprix/tracking.py
+      - src/immoprix/config.py
     metrics:
       - reports/registry.json:
           cache: false
@@ -82,6 +98,9 @@ stages:
     deps:
       - reports/registry.json
       - src/immoprix/export_model.py
+      - src/immoprix/intervals.py # ConformalRegressor sérialisé dans model.joblib
+      - src/immoprix/tracking.py
+      - src/immoprix/config.py
     outs: # versionnés par git (embarqués dans l'image Docker de l'API), pas par DVC
       - models/model.joblib:
           cache: false

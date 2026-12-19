@@ -1,4 +1,4 @@
-# ImmoPrix — Prédiction des prix immobiliers en Californie
+# ImmoPrix : Prédiction des prix immobiliers en Californie
 
 [![CI](https://github.com/AugMln/projet-mlops-immoprix/actions/workflows/ci.yml/badge.svg)](https://github.com/AugMln/projet-mlops-immoprix/actions/workflows/ci.yml)
 [![CD](https://github.com/AugMln/projet-mlops-immoprix/actions/workflows/cd.yml/badge.svg)](https://github.com/AugMln/projet-mlops-immoprix/actions/workflows/cd.yml)
@@ -7,6 +7,26 @@ Projet MLOps : cycle de vie complet d'un modèle de régression sur le jeu de do
 *California Housing* (prédiction de `MedHouseVal`, en 100 K$).
 
 Voir [`Projet_MLOPS.ipynb`](Projet_MLOPS.ipynb) pour le sujet.
+
+## Équipe (groupe 2)
+
+Augustin Mélon ([@AugMln](https://github.com/AugMln)) et Nabil Hani
+([@Nabil-Hani](https://github.com/Nabil-Hani)).
+
+Outils d'IA : nous nous sommes aidés d'assistants de code (Claude) pour écrire et relire une
+partie du code et de la documentation. Chaque changement a été relu, testé et compris par
+l'équipe avant d'être commité.
+
+**Livrables du sujet :**
+
+| Livrable demandé | Où le trouver |
+|---|---|
+| Code source documenté sur GitHub | ce dépôt, ce README |
+| Rapport d'analyse exploratoire | [`notebooks/01_eda.ipynb`](notebooks/01_eda.ipynb), [Mission 1](#mission-1--analyse-exploratoire) |
+| Modèles et expériences dans MLflow | [Preuves MLflow](#preuves-mlflow-reportsmlflow) (`reports/mlflow/`) |
+| API déployée sur le cloud, documentée | https://immoprix-api-5pkj.onrender.com/docs |
+| Interface Streamlit | [Mission 4.c](#mission-4c--interface-streamlit-app-srcimmoprixui) |
+| Rapport HTML de drift (Evidently) | [`reports/drift/prod-hausse_revenus/`](reports/drift/prod-hausse_revenus/) (`donnees.html`, `performance.html`) |
 
 ## Prérequis
 
@@ -46,22 +66,22 @@ uv run pre-commit install   # vérifications ruff et fichiers à chaque commit
 | `make docker-build`  | Construit l'image Docker de l'API                          |
 | `make compose-up`    | Lance API + Postgres + Streamlit en local (`make compose-down` pour arrêter) |
 
-## Mission 1 — Analyse exploratoire
+## Mission 1 : Analyse exploratoire
 
 Rapport complet : [`notebooks/01_eda.ipynb`](notebooks/01_eda.ipynb) (figures dans `reports/figures/`).
 
 | Constat | Décision (implémentée dans `src/immoprix/data.py`) |
 |---|---|
 | Aucune valeur manquante ni doublon (20 640 lignes) | Pas d'imputation |
-| Cible plafonnée à 5.00001 (965 lignes, 4,7 %) | Lignes retirées — modèle non fiable au-delà de 500 K$ |
+| Cible plafonnée à 5.00001 (965 lignes, 4,7 %) | Lignes retirées, modèle non fiable au-delà de 500 K$ |
 | `HouseAge` (52) et `MedInc` (15) plafonnés | Conservés |
-| Valeurs extrêmes sur `AveRooms`, `AveBedrms`, `AveOccup`, `Population` (logements collectifs) | Écrêtage quantiles 1 %–99 % appris sur le train (`QuantileClipper`) |
+| Valeurs extrêmes sur `AveRooms`, `AveBedrms`, `AveOccup`, `Population` (logements collectifs) | Écrêtage quantiles 1 % à 99 % appris sur le train (`QuantileClipper`) |
 | Échelles hétérogènes | `StandardScaler` dans le pipeline du modèle |
 | `MedInc` très corrélé au prix (r = 0,69), effet géographique non linéaire | Modèles à base d'arbres attendus meilleurs que la régression linéaire |
 
 Split 80/20 (`random_state=42`) : 15 740 lignes d'entraînement, 3 935 de test.
 
-## Mission 2 — Données versionnées et validées
+## Mission 2 : Données versionnées et validées
 
 Les données ne sont pas dans git : elles sont produites et versionnées par **DVC**.
 
@@ -178,7 +198,7 @@ Le serveur MLflow est local. Pour consulter les expériences sans lui :
 | ![Optuna](reports/mlflow/05_optuna.png) Historique Optuna | ![Registry](reports/mlflow/06_registry.png) Model Registry |
 | ![Version](reports/mlflow/07_version_champion.png) Version `champion` et ses tags | |
 
-## Mission 3 — Analyse des features (SHAP)
+## Mission 3 : Analyse des features (SHAP)
 
 Rapport complet : [`notebooks/02_shap.ipynb`](notebooks/02_shap.ipynb), sur le modèle `champion`
 exporté et le jeu de test (figures dans `reports/figures/shap_*.png`, également journalisées
@@ -214,7 +234,7 @@ causal) ; les features géographiques, corrélées, se partagent le crédit et s
 en ~90 ms grâce au TreeSHAP intégré à LightGBM, **sans la bibliothèque `shap`** (vérifié par un
 test). Il servira à `POST /explain` (API) et à l'explication en langage simple dans Streamlit.
 
-## Mission 4.a — API FastAPI (`src/immoprix/api/`)
+## Mission 4.a : API FastAPI (`src/immoprix/api/`)
 
 ```powershell
 Copy-Item .env.example .env   # puis renseigner API_KEY et ADMIN_API_KEY
@@ -240,7 +260,7 @@ $bien = @{ MedInc = 8.3; HouseAge = 41; AveRooms = 6.98; AveBedrms = 1.02; Popul
            AveOccup = 2.56; Latitude = 37.88; Longitude = -122.23 } | ConvertTo-Json
 Invoke-RestMethod http://127.0.0.1:8000/explain -Method Post -Headers $headers `
   -ContentType "application/json" -Body $bien
-# → 400 800 $ (fourchette 288 300 – 513 200 $)
+# → 400 800 $ (fourchette 288 300 à 513 200 $)
 #   « Le revenu du quartier fait monter le prix de 98 K$. »
 #   « L'emplacement fait monter le prix de 56 K$. » …
 ```
@@ -270,7 +290,7 @@ Invoke-RestMethod http://127.0.0.1:8000/explain -Method Post -Headers $headers `
 | ![Documentation](reports/api/01_docs.png) Documentation interactive | ![Explication](reports/api/02_explain.png) `POST /explain` |
 | ![Validation](reports/api/03_validation.png) Erreur 422 en français | ![Journal](reports/api/04_admin_journal.png) Journal (`/admin/predictions`) |
 
-## Mission 4.b — Docker et déploiement
+## Mission 4.b : Docker et déploiement
 
 ### Image de l'API (`Dockerfile`)
 
@@ -324,7 +344,7 @@ mêmes résultats qu'en local), explication, lot, erreur 422, journal écrit dan
 |---|---|
 | ![Documentation en production](reports/api/06_render_docs.png) Documentation sur Render | ![Explication en production](reports/api/07_render_explain.png) `POST /explain` sur Render |
 
-## Mission 4.c — Interface Streamlit (`app/`, `src/immoprix/ui/`)
+## Mission 4.c : Interface Streamlit (`app/`, `src/immoprix/ui/`)
 
 Interface en français pour les agents, et pages d'administration. Elle n'embarque pas le
 modèle : **toutes les estimations passent par l'API** (`API_URL`), comme pour n'importe quel
@@ -369,11 +389,11 @@ les estimations faites depuis l'interface sont journalisées dans Postgres.
 | ![Explorer le marché](reports/ui/04_marche.png) Explorer le marché | ![Admin Modèles](reports/ui/05_admin_modeles.png) Admin · Modèles |
 | ![Admin Production](reports/ui/06_admin_production.png) Admin · Production | ![Accueil](reports/ui/01_accueil.png) Accueil |
 
-## Mission 5 — Tests, intégration et déploiement continus
+## Mission 5 : Tests, intégration et déploiement continus
 
 ### Tests et qualité
 
-- **110 tests pytest**, couverture **95 %** (avec branches). Le seuil `fail_under = 85` est
+- **146 tests pytest**, couverture **96 %** (avec branches). Le seuil `fail_under = 85` est
   dans `pyproject.toml` : `make test` et la CI échouent en dessous. Ils couvrent les données
   et le schéma Pandera, les features, les fourchettes conformes, l'entraînement, Optuna, le
   Registry et l'export (sur un MLflow temporaire), l'API (auth, 422, limite de débit, lot,
@@ -473,7 +493,7 @@ ligne avec `iterrows`. Le calcul est maintenant vectorisé sur tout le lot
 4 435 secteurs (dont 813 avec avertissements), et un test vérifie que le lot et les
 requêtes unitaires donnent les mêmes avertissements.
 
-## Mission 6 — Suivi en production et réentraînement
+## Mission 6 : Suivi en production et réentraînement
 
 ### Boucle de retour : les vrais prix de vente
 
@@ -558,7 +578,11 @@ conclut « insuffisant ».
 
 Sorties dans `reports/drift/<nom>/` : `summary.json` (indicateurs, décision, versionné) et
 deux rapports Evidently autonomes, `donnees.html` et `performance.html`. Ils pèsent environ
-4 Mo chacun, donc ils ne sont pas versionnés : on les régénère avec `make drift`. Le seuil
+4 Mo chacun, donc ils ne sont pas versionnés : on les régénère avec `make drift`. Seule
+exception, le rapport du trafic `hausse_revenus` envoyé à la production (lu sur Render, avec
+les vrais prix) est versionné comme livrable : `reports/drift/prod-hausse_revenus/`
+(`uv run python -m immoprix.monitoring.drift --scenario hausse_revenus --url <API> --name
+prod-hausse_revenus`). Le seuil
 d'alerte est transmis à Evidently, pour que ses rapports affichent la même règle que nos
 indicateurs. La page Admin **Drift** de Streamlit affiche la décision, les indicateurs, la
 distance de chaque feature et les deux rapports. Dans Docker, `reports/drift` est monté en

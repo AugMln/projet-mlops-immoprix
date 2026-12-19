@@ -1,9 +1,9 @@
 [project]
 name = "immoprix"
 version = "0.1.0"
-description = "Prédiction du prix médian des maisons en Californie — projet MLOps"
+description = "Prédiction du prix médian des maisons en Californie, projet MLOps"
 readme = "README.md"
-authors = [{ name = "AugMln" }]
+authors = [{ name = "Augustin Mélon" }, { name = "Nabil Hani" }]
 requires-python = ">=3.13"
 # Dépendances minimales de l'API (seules installées dans l'image Docker)
 dependencies = [
